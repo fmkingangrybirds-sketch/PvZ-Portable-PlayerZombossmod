@@ -9973,7 +9973,15 @@ void Zombie::BossSpawnAttack()
 		mSummonCounter = RandRangeInt(150, 250);
 	}
 
-	mTargetRow = mBoard->PickRowForNewZombie(ZombieType::ZOMBIE_NORMAL);
+	if (mMindControlled)
+	{
+		// Индекс 1 — это 2-я линия сверху (0 — 1-я, 1 — 2-я, 2 — 3-я и т.д.)
+		mTargetRow = mBoard->RowCanHaveZombies(1) ? 1 : mBoard->PickRowForNewZombie(ZombieType::ZOMBIE_NORMAL);
+	}
+	else
+	{
+		mTargetRow = mBoard->PickRowForNewZombie(ZombieType::ZOMBIE_NORMAL);
+	}
 
 	const char* aTrackName;
 	switch (mTargetRow)
@@ -9983,7 +9991,7 @@ void Zombie::BossSpawnAttack()
 	case 2:     aTrackName = "anim_spawn_3";    break;
 	case 3:     aTrackName = "anim_spawn_4";    break;
 	case 4:     aTrackName = "anim_spawn_5";    break;
-	default:    aTrackName = "anim_spawn_5";    break;  // compromise fix for the pool-stage spawn crash without editing the animation
+	default:    aTrackName = "anim_spawn_5";    break;
 	}
 	PlayZombieReanim(aTrackName, ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 12.0f);
 	mApp->PlayFoley(FoleyType::FOLEY_HYDRAULIC_SHORT);
@@ -10005,7 +10013,7 @@ void Zombie::BossSpawnContact()
 	{
 		if (mMindControlled)
 		{
-			aZombie->mPosX = 150.0f;
+			aZombie->mPosX = 220.0f;
 			aZombie->StartMindControlled();
 		}
 		else
@@ -10022,6 +10030,7 @@ void Zombie::BossSpawnContact()
 		}
 	}
 }
+
 
 
 void Zombie::BossStompAttack()
