@@ -9973,16 +9973,7 @@ void Zombie::BossSpawnAttack()
 		mSummonCounter = RandRangeInt(150, 250);
 	}
 
-		if (mMindControlled)
-	{
-		mTargetRow = mBoard->RowCanHaveZombies(0) ? 0 : mBoard->PickRowForNewZombie(ZombieType::ZOMBIE_NORMAL);
-	
-
-	}
-	else
-	{
-		mTargetRow = mBoard->PickRowForNewZombie(ZombieType::ZOMBIE_NORMAL);
-	}
+	mTargetRow = mBoard->PickRowForNewZombie(ZombieType::ZOMBIE_NORMAL);
 
 	const char* aTrackName;
 	switch (mTargetRow)
@@ -10000,11 +9991,6 @@ void Zombie::BossSpawnAttack()
 
 void Zombie::BossSpawnContact()
 {
-	if (mMindControlled && mBoard->RowCanHaveZombies(0))
-	{
-		mTargetRow = 0;
-	}
-
 	int aZombieTypeCount = std::size(gBossZombieList);
 	if (mTargetRow == 0)
 	{
@@ -10019,7 +10005,7 @@ void Zombie::BossSpawnContact()
 	{
 		if (mMindControlled)
 		{
-			aZombie->mPosX = 220.0f;
+			aZombie->mPosX = RandRangeFloat(220.0f, 520.0f);
 			aZombie->SetRow(mTargetRow);
 			aZombie->mPosY = aZombie->GetPosYBasedOnRow(mTargetRow);
 			aZombie->mX = static_cast<int>(aZombie->mPosX);
@@ -10041,8 +10027,6 @@ void Zombie::BossSpawnContact()
 		}
 	}
 }
-
-
 
 
 void Zombie::BossStompAttack()

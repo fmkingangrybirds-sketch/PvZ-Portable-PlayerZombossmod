@@ -9553,3 +9553,22 @@ bool Board::IsZombieTypeSpawnedOnly(ZombieType theZombieType)
 {
 	return (theZombieType == ZombieType::ZOMBIE_BACKUP_DANCER || theZombieType == ZombieType::ZOMBIE_BOBSLED || theZombieType == ZombieType::ZOMBIE_IMP);
 }
+void Board::FreezeEffectsForCutscene(bool theFreeze)
+{
+	for (PvzpParticleSystem* aParticle : mApp->mEffectSystem->mParticleHolder->mParticleSystems)
+	{
+		if (!aParticle->mDead)
+		{
+			aParticle->mDontUpdate = theFreeze;
+		}
+	}
+
+	for (Reanimation* aReanimation : mApp->mEffectSystem->mReanimationHolder->mReanimations)
+	{
+		if (!aReanimation->mDead)
+		{
+			aReanimation->mIsAttachment = theFreeze;
+		}
+	}
+}
+
