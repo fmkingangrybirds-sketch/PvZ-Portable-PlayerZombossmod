@@ -1163,44 +1163,61 @@ void Board::InitZombieWavesForLevel(int theForLevel)
 
 	for (int aZombieType = ZombieType::ZOMBIE_NORMAL; aZombieType < ZombieType::NUM_ZOMBIE_TYPES; aZombieType++)
 	{
-		mZombieAllowed[aZombieType] = CanZombieSpawnOnLevel(static_cast<ZombieType>(aZombieType), theForLevel);
-	}
-}
-
-bool Board::IsZombieWaveDistributionOk()
-{
-	if (!mApp->IsAdventureMode())
-		return true;
-
-	int aZombieTypeCount[ZombieType::NUM_ZOMBIE_TYPES] = { 0 };
-	for (int aWave = 0; aWave < mNumWaves; aWave++)
-	{
-		for (int aIndex = 0; aIndex < MAX_ZOMBIES_IN_WAVE; aIndex++)
+		ZombieType aType = static_cast<ZombieType>(aZombieType);
+		if (aType == ZombieType::ZOMBIE_FLAG ||
+			aType == ZombieType::ZOMBIE_BACKUP_DANCER ||
+			aType == ZombieType::ZOMBIE_IMP ||
+			aType == ZombieType::ZOMBIE_BOSS ||
+			aType == ZombieType::ZOMBIE_DUCKY_TUBE)
 		{
-			ZombieType aZombieType = mZombiesInWave[aWave][aIndex];
-			if (aZombieType == ZombieType::ZOMBIE_INVALID)
+			mZombieAllowed[aZombieType] = false;
+			continue;
+		}
+
+		// Водные зомби разрешены только на уровнях с бассейном
+		if (IsZombieTypePoolOnly(aType) && !StageHasPool())
+		{
+			mZombieAllowed[aZombieType] = false;
+			continue;
+		}
+
+		// Танцор на суше требует минимум 3 открытых ряда для призыва подтанцовки
+		if (aType == ZombieType::ZOMBIE_DANCER && !StageHasPool())
+		{
+			bool aHasSpace = false;
+			for (int r = 1; r < MAX_GRID_SIZE_Y - 1; r++)
 			{
-				break;
+				if (RowCanHaveZombies(r) && RowCanHaveZombies(r - 1) && RowCanHaveZombies(r + 1))
+				{
+					aHasSpace = true;
+					break;
+				}
 			}
-
-			PVZP_ASSERT(aZombieType >= 0 && aZombieType < ZombieType::NUM_ZOMBIE_TYPES);
-			aZombieTypeCount[aZombieType]++;
+			mZombieAllowed[aZombieType] = aHasSpace;
+			continue;
 		}
-	}
 
-	for (ZombieType aZombieType = ZombieType::ZOMBIE_NORMAL; aZombieType < ZombieType::NUM_ZOMBIE_TYPES; aZombieType = static_cast<ZombieType>(static_cast<int>(aZombieType) + 1))
-	{
-		if (aZombieType != ZombieType::ZOMBIE_YETI && CanZombieSpawnOnLevel(aZombieType, mLevel) && aZombieTypeCount[aZombieType] == 0)
+		// На уровне 1-1 открыта только 1 дорожка, Гаргантюа и машины слишком тяжелы
+		if (mApp->IsFirstTimeAdventureMode() && theForLevel == 1)
 		{
-			PvzpLogLn("Didn't spawn required zombie {}, level {}", GetZombieDefinition(aZombieType).mZombieName, mLevel);
-			return false;
+			if (aType == ZombieType::ZOMBIE_GARGANTUAR || aType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR ||
+				aType == ZombieType::ZOMBIE_ZAMBONI || aType == ZombieType::ZOMBIE_CATAPULT || aType == ZombieType::ZOMBIE_BOBSLED)
+			{
+				mZombieAllowed[aZombieType] = false;
+				continue;
+			}
 		}
+
+		mZombieAllowed[aZombieType] = true;
 	}
-	return true;
 }
+
 
 void Board::InitZombieWaves()
 {
+	// Обновляем сид генератора при каждом запуске/перезапуске уровня
+	RandSeed(static_cast<uint32_t>(SDL_GetTicks()) ^ static_cast<uint32_t>(mBoardUpdateCounter + 1));
+
 	memset(mZombieAllowed, false, sizeof(mZombieAllowed));
 	if (mApp->IsAdventureMode())
 	{
@@ -1209,9 +1226,19 @@ void Board::InitZombieWaves()
 	else
 	{
 		mChallenge->InitZombieWaves();
+		// Для мини-игр и выживания также открываем случайный пул всех подходящих для карты зомби
+		if (!mApp->IsWhackAZombieLevel() && !mApp->IsSquirrelLevel() &&
+			mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN &&
+			mApp->mGameMode != GameMode::GAMEMODE_TREE_OF_WISDOM &&
+			mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_ZOMBIQUARIUM &&
+			mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_BOBSLED_BONANZA &&
+			mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_POGO_PARTY &&
+			mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_AIR_RAID)
+		{
+			InitZombieWavesForLevel(50);
+		}
 	}
 	PickZombieWaves();
-	PVZP_ASSERT(IsZombieWaveDistributionOk());
 
 	mCurrentWave = 0;
 	mTotalSpawnedWaves = 0;
@@ -1238,32 +1265,6 @@ void Board::InitZombieWaves()
 	mZombieHealthToNextWave = -1;
 }
 
-void Board::FreezeEffectsForCutscene(bool theFreeze)
-{
-	for (PvzpParticleSystem* aParticle : mApp->mEffectSystem->mParticleHolder->mParticleSystems)
-	{
-		if (aParticle->mDead)
-			continue;
-		if (aParticle->mEffectType == ParticleEffect::PARTICLE_GRAVE_BUSTER)
-		{
-			aParticle->mDontUpdate = theFreeze;
-		}
-		else if (aParticle->mEffectType == ParticleEffect::PARTICLE_POOL_SPARKLY && mIceTrapCounter == 0)
-		{
-			aParticle->mDontUpdate = theFreeze;
-		}
-	}
-
-	for (Reanimation* aReanim : mApp->mEffectSystem->mReanimationHolder->mReanimations)
-	{
-		if (aReanim->mDead)
-			continue;
-		if (aReanim->mReanimationType == ReanimationType::REANIM_SLEEPING)
-		{
-			aReanim->mAnimRate = theFreeze ? 0.0f : RandRangeFloat(6, 8);
-		}
-	}
-}
 
 void Board::InitSurvivalStage()
 {
@@ -2459,81 +2460,26 @@ ZombieType Board::PickZombieType(int theZombiePoints, int theWaveIndex, ZombiePi
 
 		const ZombieDefinition& aZombieDef = GetZombieDefinition((ZombieType)aZombieType);
 
-		// Exclude zombie types that fail the spawn restrictions or exceed the remaining points
-		GameMode aGameMode = mApp->mGameMode;
-		// In endless mode bungee zombies only appear in flag waves
-		if (aZombieType == ZombieType::ZOMBIE_BUNGEE && mApp->IsSurvivalEndless(aGameMode))
+		if (theZombiePoints < aZombieDef.mZombieValue)
+			continue;
+
+		int aPickWeight = aZombieDef.mPickWeight;
+		if (aPickWeight <= 0)
 		{
-			if (!IsFlagWave(theWaveIndex))
-			{
-				continue;
-			}
-		}
-		else if (aGameMode != GameMode::GAMEMODE_CHALLENGE_POGO_PARTY && aGameMode != GameMode::GAMEMODE_CHALLENGE_BOBSLED_BONANZA && aGameMode != GameMode::GAMEMODE_CHALLENGE_AIR_RAID)
-		{
-			int aFirstAllowedWave = aZombieDef.mFirstAllowedWave;
-			// Endless mode gradually moves the first allowed wave earlier
-			if (mApp->IsSurvivalEndless(aGameMode))
-			{
-				int aFlags = GetSurvivalFlagsCompleted();
-				int aAllowedWave = aFirstAllowedWave - PvzpAnimateCurve(18, 50, aFlags, 0, 15, PvzpCurves::CURVE_LINEAR);
-				aFirstAllowedWave = std::max(aAllowedWave, 1);
-			}
-			if (theWaveIndex + 1 < aFirstAllowedWave || theZombiePoints < aZombieDef.mZombieValue)
-			{
-				continue;
-			}
+			aPickWeight = 1000;
 		}
 
-		// Survival mode recomputes pick weights from the completed flag count
-		int aPickWeight = aZombieDef.mPickWeight;
-		if (mApp->IsSurvivalMode())
-		{
-			int aFlags = GetSurvivalFlagsCompleted();
-			// Per-wave spawn cap for Gargantuar and Zomboni
-			if (aZombieType == ZombieType::ZOMBIE_GARGANTUAR || aZombieType == ZombieType::ZOMBIE_ZAMBONI)
-			{
-				if (theZombiePicker->mZombieTypeCount[aZombieType] >= PvzpAnimateCurve(10, 50, aFlags, 2, 50, PvzpCurves::CURVE_LINEAR))
-				{
-					continue;
-				}
-			}
-			// Redeye caps: per flag wave, and total across non-flag waves
-			else if (aZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR)
-			{
-				if (IsFlagWave(theWaveIndex))
-				{
-					if (theZombiePicker->mZombieTypeCount[aZombieType] >= PvzpAnimateCurve(14, 100, aFlags, 1, 50, PvzpCurves::CURVE_LINEAR))
-					{
-						continue;
-					}
-				}
-				else
-				{
-					if (theZombiePicker->mAllWavesZombieTypeCount[aZombieType] >= PvzpAnimateCurve(10, 110, aFlags, 1, 50, PvzpCurves::CURVE_LINEAR))
-					{
-						continue;
-					}
-					aPickWeight = 1000;
-				}
-			}
-			// Weight decay for normal and conehead zombies
-			else if (aZombieType == ZombieType::ZOMBIE_NORMAL)
-			{
-				aPickWeight = PvzpAnimateCurve(10, 50, aFlags, aPickWeight, aPickWeight / 10, PvzpCurves::CURVE_LINEAR);
-			}
-			else if (aZombieType == ZombieType::ZOMBIE_TRAFFIC_CONE)
-			{
-				aPickWeight = PvzpAnimateCurve(10, 50, aFlags, aPickWeight, aPickWeight / 4, PvzpCurves::CURVE_LINEAR);
-			}
-		}
 		aZombieWeightArray[aPickCount].mItem = aZombieType;
 		aZombieWeightArray[aPickCount].mWeight = aPickWeight;
 		aPickCount++;
 	}
 
+	if (aPickCount == 0)
+		return ZombieType::ZOMBIE_NORMAL;
+
 	return (ZombieType)PvzpPickFromWeightedArray(aZombieWeightArray, aPickCount);
 }
+
 
 bool Board::IsZombieTypePoolOnly(ZombieType theZombieType)
 {
