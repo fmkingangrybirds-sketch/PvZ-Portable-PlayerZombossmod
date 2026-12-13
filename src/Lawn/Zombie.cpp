@@ -6622,36 +6622,53 @@ Plant* Zombie::FindPlantTarget(ZombieAttackType theAttackType)
 
 Zombie* Zombie::FindZombieTarget()
 {
-	if (mZombiePhase == ZombiePhase::PHASE_DIGGER_TUNNELING)
+	if (IsDeadOrDying())
 		return nullptr;
 
 	Rect aAttackRect = GetZombieAttackRect();
+	Zombie* aBestTarget = nullptr;
 
 	for (Zombie* aZombie : mBoard->mZombies)
 	{
-		if (aZombie->mDead)
+		if (aZombie->mDead || aZombie == this || aZombie->IsDeadOrDying())
 			continue;
-		if (mMindControlled != aZombie->mMindControlled &&
-			!aZombie->IsFlying() &&
-			aZombie->mZombiePhase != ZombiePhase::PHASE_DIGGER_TUNNELING &&
-			aZombie->mZombiePhase != ZombiePhase::PHASE_BUNGEE_DIVING &&
-			aZombie->mZombiePhase != ZombiePhase::PHASE_BUNGEE_DIVING_SCREAMING &&
-			aZombie->mZombiePhase != ZombiePhase::PHASE_BUNGEE_RISING &&
-			aZombie->mZombieHeight != ZombieHeight::HEIGHT_GETTING_BUNGEE_DROPPED &&
-			!aZombie->IsDeadOrDying() &&
-			aZombie->mRow == mRow)
+
+		// Враг ищет загипнотизированных, загипнотизированный — врагов
+		if (aZombie->mMindControlled == mMindControlled)
+			continue;
+
+		// Для Зомбосса игнорируем проверку линии (mRow), так как он закрывает все ряды
+		if (aZombie->mZombieType != ZombieType::ZOMBIE_BOSS)
 		{
-			Rect aZombieRect = aZombie->GetZombieRect();
-			int aOverlap = GetRectOverlap(aAttackRect, aZombieRect);
-			if (aOverlap >= 20 || (aOverlap >= 0 && aZombie->mIsEating))
+			if (aZombie->mRow != mRow)
+				continue;
+		}
+		else
+		{
+			// Союзный Зомбосс стоит слева (X = 10..100). Останавливаем врагов перед ним:
+			if (aZombie->mMindControlled && !mMindControlled)
 			{
-				return aZombie;
+				if (aAttackRect.mX <= 115 && aAttackRect.mX + aAttackRect.mWidth >= 10)
+				{
+					return aZombie;
+				}
+			}
+			continue;
+		}
+
+		Rect aTargetRect = aZombie->GetZombieRect();
+		if (GetRectOverlap(aAttackRect, aTargetRect) > 0)
+		{
+			if (aBestTarget == nullptr || aZombie->mPosX > aBestTarget->mPosX)
+			{
+				aBestTarget = aZombie;
 			}
 		}
 	}
 
-	return nullptr;
+	return aBestTarget;
 }
+
 
 void Zombie::SquishAllInSquare(int theX, int theY, ZombieAttackType theAttackType)
 {
@@ -7341,19 +7358,25 @@ void Zombie::EatPlant(Plant* thePlant)
 
 void Zombie::EatZombie(Zombie* theZombie)
 {
-	int aDamage = DAMAGE_PER_EAT;
+	if (theZombie == nullptr || theZombie->IsDeadOrDying())
+		return;
+
+	int aDamage = 100;
 	if (mZombieType == ZombieType::ZOMBIE_NEWSPAPER && mZombiePhase == ZombiePhase::PHASE_NEWSPAPER_MAD)
 	{
-		aDamage *= 3;
+		aDamage *= 3; // Сохраняем тройной урон для газетчика в ярости
 	}
 
-	theZombie->TakeDamage(aDamage, 9U);
-	StartEating();
-	if (theZombie->mBodyHealth <= 0)
+	// Если грызут Зомбосса, наносим урон напрямую по корпусу
+	if (theZombie->mZombieType == ZombieType::ZOMBIE_BOSS)
 	{
-		mApp->PlaySample(SOUND_GULP);
+		theZombie->TakeDamage(aDamage, 0U);
+		return;
 	}
+
+	theZombie->TakeDamage(aDamage, 0U);
 }
+
 
 
 bool Zombie::TrySpawnLevelAward()

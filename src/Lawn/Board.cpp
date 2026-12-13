@@ -804,36 +804,36 @@ void Board::LoadBackgroundImages()
 	switch (mBackground)
 	{
 	case BackgroundType::BACKGROUND_1_DAY:
-		mLoadedResourceNames.push_back("DelayLoad_Background1");
+		mApp->LoadGroup("DelayLoad_Background1", 0);
 		if ((mApp->IsAdventureMode() && mLevel <= 4) || mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_RESODDED)
 		{
-			mLoadedResourceNames.push_back("DelayLoad_BackgroundUnsodded");
+			mApp->LoadGroup("DelayLoad_BackgroundUnsodded", 0);
 		}
 		break;
 
 	case BackgroundType::BACKGROUND_2_NIGHT:
-		mLoadedResourceNames.push_back("DelayLoad_Background2");
+		mApp->LoadGroup("DelayLoad_Background2", 0);
 		break;
 
 	case BackgroundType::BACKGROUND_3_POOL:
-		mLoadedResourceNames.push_back("DelayLoad_Background3");
+		mApp->LoadGroup("DelayLoad_Background3", 0);
 		break;
 
 	case BackgroundType::BACKGROUND_4_FOG:
-		mLoadedResourceNames.push_back("DelayLoad_Background4");
+		mApp->LoadGroup("DelayLoad_Background4", 0);
 		break;
 
 	case BackgroundType::BACKGROUND_5_ROOF:
-		mLoadedResourceNames.push_back("DelayLoad_Background5");
+		mApp->LoadGroup("DelayLoad_Background5", 0);
 		break;
 
 	case BackgroundType::BACKGROUND_6_BOSS:
-		mLoadedResourceNames.push_back("DelayLoad_Background6");
+		mApp->LoadGroup("DelayLoad_Background6", 0);
 		break;
 
 	case BackgroundType::BACKGROUND_GREENHOUSE:
-		mLoadedResourceNames.push_back("DelayLoad_GreenHouseGarden");
-		mLoadedResourceNames.push_back("DelayLoad_GreenHouseOverlay");
+		mApp->LoadGroup("DelayLoad_GreenHouseGarden", 0);
+		mApp->LoadGroup("DelayLoad_GreenHouseOverlay", 0);
 		break;
 
 	case BackgroundType::BACKGROUND_TREEOFWISDOM:
@@ -841,21 +841,22 @@ void Board::LoadBackgroundImages()
 		break;
 
 	case BackgroundType::BACKGROUND_ZOMBIQUARIUM:
-		mLoadedResourceNames.push_back("DelayLoad_Zombiquarium");
-		mLoadedResourceNames.push_back("DelayLoad_GreenHouseOverlay");
+		mApp->LoadGroup("DelayLoad_Zombiquarium", 0);
+		mApp->LoadGroup("DelayLoad_GreenHouseOverlay", 0);
 		break;
 
 	case BackgroundType::BACKGROUND_MUSHROOM_GARDEN:
-		mLoadedResourceNames.push_back("DelayLoad_MushroomGarden");
+		mApp->LoadGroup("DelayLoad_MushroomGarden", 0);
 		break;
 
+	
+		
 	default:
 		PVZP_ASSERT(false);
 		break;
 	}
 
-	for (std::string& resource : mLoadedResourceNames)
-		mApp->LoadGroup(resource.c_str(), 0);
+
 }
 
 void Board::PickBackground()
