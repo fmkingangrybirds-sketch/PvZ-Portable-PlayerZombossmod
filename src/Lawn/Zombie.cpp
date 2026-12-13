@@ -618,7 +618,8 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		mApp->ReanimationGet(mBodyReanimID)->mAnimTime = 1.0f;
 		break;
 
-	case ZombieType::ZOMBIE_NEWSPAPER:
+		case ZombieType::ZOMBIE_NEWSPAPER:
+		mBodyHealth = 700;
 		mZombieAttackRect = Rect(20, 0, 50, 115);
 		mZombiePhase = ZombiePhase::PHASE_NEWSPAPER_READING;
 		mShieldType = ShieldType::SHIELDTYPE_NEWSPAPER;
@@ -626,6 +627,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		mVariant = false;
 		AttachShield();
 		break;
+
 
 	case ZombieType::ZOMBIE_BALLOON:
 	{
@@ -7231,7 +7233,6 @@ void Zombie::StartMindControlled()
 }
 
 void Zombie::EatPlant(Plant* thePlant)
-
 {
 	if (mZombiePhase == ZombiePhase::PHASE_DANCER_DANCING_IN)
 	{
@@ -7281,7 +7282,7 @@ void Zombie::EatPlant(Plant* thePlant)
 	{
 		triggered = true;
 	}
-	if (thePlant->mSeedType == SeedType::SEED_ICESHROOM  && !thePlant->mIsAsleep)
+	if (thePlant->mSeedType == SeedType::SEED_ICESHROOM && !thePlant->mIsAsleep)
 	{
 		triggered = true;
 	}
@@ -7294,23 +7295,29 @@ void Zombie::EatPlant(Plant* thePlant)
 	if (mChilledCounter > 0 && mZombieAge % 2 == 1)
 		return;
 
+	int aDamage = DAMAGE_PER_EAT;
+	if (mZombieType == ZombieType::ZOMBIE_NEWSPAPER && mZombiePhase == ZombiePhase::PHASE_NEWSPAPER_MAD)
+	{
+		aDamage *= 3;
+	}
+
 	if (mApp->IsIZombieLevel() && thePlant->mSeedType == SeedType::SEED_SUNFLOWER)
 	{
 		int aStageBeforeChew = thePlant->mPlantHealth / 40;
-		int aStageAfterChew = (thePlant->mPlantHealth - DAMAGE_PER_EAT) / 40;
-		if (aStageAfterChew < aStageBeforeChew || thePlant->mPlantHealth - DAMAGE_PER_EAT <= 0)  // if this chew lowers the plant's health by at least one stage
+		int aStageAfterChew = (thePlant->mPlantHealth - aDamage) / 40;
+		if (aStageAfterChew < aStageBeforeChew || thePlant->mPlantHealth - aDamage <= 0)  // if this chew lowers the plant's health by at least one stage
 		{
 			mBoard->AddCoin(thePlant->mX, thePlant->mY, CoinType::COIN_SUN, CoinMotion::COIN_MOTION_FROM_PLANT);
 		}
 	}
 
-	thePlant->mPlantHealth -= DAMAGE_PER_EAT;
+	thePlant->mPlantHealth -= aDamage;
 	thePlant->mRecentlyEatenCountdown = 50;
 	if (mApp->IsIZombieLevel() && mJustGotShotCounter < -500)
 	{
 		if (thePlant->mSeedType == SeedType::SEED_WALLNUT || thePlant->mSeedType == SeedType::SEED_TALLNUT || thePlant->mSeedType == SeedType::SEED_PUMPKINSHELL)
 		{
-			thePlant->mPlantHealth -= DAMAGE_PER_EAT;
+			thePlant->mPlantHealth -= aDamage;
 		}
 	}
 
@@ -7334,13 +7341,20 @@ void Zombie::EatPlant(Plant* thePlant)
 
 void Zombie::EatZombie(Zombie* theZombie)
 {
-	theZombie->TakeDamage(DAMAGE_PER_EAT, 9U);
+	int aDamage = DAMAGE_PER_EAT;
+	if (mZombieType == ZombieType::ZOMBIE_NEWSPAPER && mZombiePhase == ZombiePhase::PHASE_NEWSPAPER_MAD)
+	{
+		aDamage *= 3;
+	}
+
+	theZombie->TakeDamage(aDamage, 9U);
 	StartEating();
 	if (theZombie->mBodyHealth <= 0)
 	{
 		mApp->PlaySample(SOUND_GULP);
 	}
 }
+
 
 bool Zombie::TrySpawnLevelAward()
 {
