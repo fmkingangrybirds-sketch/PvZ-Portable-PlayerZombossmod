@@ -64,8 +64,11 @@ GameSelectorOverlay::GameSelectorOverlay(GameSelector* theGameSelector)
 
 GameSelector::GameSelector(LawnApp* theApp)
 {
-	mResourceGroups.Acquire("DelayLoad_Zombatar");
-	mResourceGroups.Acquire("DelayLoad_Almanac");
+	mLoadedResourceNames.push_back("DelayLoad_Zombatar");
+	mLoadedResourceNames.push_back("DelayLoad_Almanac");
+
+	for (std::string& resource : mLoadedResourceNames)
+		PvzpLoadResources(resource.c_str());
 
 	mApp = theApp;
 	mLevel = 1;
@@ -497,34 +500,13 @@ void GameSelector::SyncProfile(bool theShowLoading)
 	if (mApp->mPlayerInfo)
 		mLevel = mApp->mPlayerInfo->GetLevel();
 	mShowStartButton = true;
-	mMinigamesLocked = true;
-	mPuzzleLocked = true;
-	mSurvivalLocked = true;
+	mMinigamesLocked = false;
+	mPuzzleLocked = false;
+	mSurvivalLocked = false;
 	if (mApp->mPlayerInfo && !mApp->IsIceDemo())
 	{
-		if (mLevel >= 2)
+		if (mLevel >= 2 || mApp->HasFinishedAdventure())
 			mShowStartButton = false;
-
-		if (mApp->HasFinishedAdventure())
-		{
-			mMinigamesLocked = false;
-			mSurvivalLocked = false;
-			mPuzzleLocked = false;
-			mShowStartButton = false;
-		}
-
-		if (mApp->mPlayerInfo->mHasUnlockedMinigames)
-			mMinigamesLocked = false;
-		if (mApp->mPlayerInfo->mHasUnlockedPuzzleMode)
-			mPuzzleLocked = false;
-		if (mApp->mPlayerInfo->mHasUnlockedSurvivalMode)
-			mSurvivalLocked = false;
-
-		if (mApp->IsTrialStageLocked())
-		{
-			mPuzzleLocked = true;
-			mSurvivalLocked = true;
-		}
 	}
 
 	if (mApp->HasFinishedAdventure() && !mApp->IsTrialStageLocked())
@@ -539,6 +521,7 @@ void GameSelector::SyncProfile(bool theShowLoading)
 	BoardInitForPlayer();
 	ReportAchievement::AchievementInitForPlayer(mApp);
 }
+
 
 void GameSelector::Draw(Graphics* g)
 {
