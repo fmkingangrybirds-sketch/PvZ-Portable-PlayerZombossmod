@@ -589,7 +589,7 @@ bool SexyAppBase::ProcessDeferredMessages()
 
 		if (mPlayingDemoBuffer)
 		{
-			// Input is replayed from the demo stream; only window-management events are handled
+			// Input is replayed from the demo stream; only viewer-side window and playback controls are handled
 			switch (event.type)
 			{
 				case SDL_EVENT_QUIT:
@@ -602,6 +602,50 @@ bool SexyAppBase::ProcessDeferredMessages()
 					mGLInterface->UpdateViewport();
 					mWidgetManager->Resize(mScreenBounds, mGLInterface->mPresentationRect);
 					mWidgetManager->MarkAllDirty();
+					break;
+
+				case SDL_EVENT_KEY_DOWN:
+					if (event.key.key == SDLK_PERIOD || event.key.key == SDLK_KP_PERIOD || event.key.key == SDLK_RIGHT)
+					{
+						if (mPaused)
+						{
+							mDemoStepCountdown = std::min(mDemoStepCountdown + 1, 100);
+							mHasPendingDraw = true;
+						}
+						break;
+					}
+					if (!event.key.repeat)
+					{
+						if (mAllowAltEnter &&
+							(event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER) &&
+							(event.key.mod & SDL_KMOD_ALT))
+						{
+							SwitchScreenMode(!mIsWindowed);
+							break;
+						}
+
+						switch (event.key.key)
+						{
+							case SDLK_SPACE:
+								SetDemoPlayPaused(!mPaused);
+								break;
+							case SDLK_LEFTBRACKET:
+							case SDLK_MINUS:
+							case SDLK_KP_MINUS:
+								SetDemoPlaySpeed(mDemoPlaySpeed == 0.0 ? 1.0 : std::max(0.0625, mDemoPlaySpeed * 0.5));
+								break;
+							case SDLK_RIGHTBRACKET:
+							case SDLK_EQUALS:
+							case SDLK_KP_PLUS:
+								if (mDemoPlaySpeed > 0.0)
+									SetDemoPlaySpeed(std::min(64.0, mDemoPlaySpeed * 2.0));
+								break;
+							case SDLK_0:
+							case SDLK_KP_0:
+								SetDemoPlaySpeed(mDemoPlaySpeed == 0.0 ? 1.0 : 0.0);
+								break;
+						}
+					}
 					break;
 			}
 
