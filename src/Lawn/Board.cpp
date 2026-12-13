@@ -854,9 +854,8 @@ void Board::LoadBackgroundImages()
 		break;
 	}
 
-		for (std::string& resource : mLoadedResourceNames)
+	for (std::string& resource : mLoadedResourceNames)
 		mApp->LoadGroup(resource.c_str(), 0);
-
 }
 
 void Board::PickBackground()
@@ -1664,7 +1663,8 @@ void Board::StartLevel()
 		mApp->mSoundSystem->GamePause(false);
 	}
 
-	bool aCanSpawnBoss = mApp->IsAdventureMode() || mApp->IsSurvivalMode() ||
+	// --- НАЧАЛО БЛОКА АВТОСПАВНА ЗОМБОССА ---
+		bool aCanSpawnBoss = mApp->IsAdventureMode() || mApp->IsSurvivalMode() || mApp->IsFinalBossLevel() ||
 		(mApp->mGameMode >= GameMode::GAMEMODE_SURVIVAL_NORMAL_STAGE_1 &&
 		 mApp->mGameMode <= GameMode::GAMEMODE_CHALLENGE_BUNGEE_BLITZ &&
 		 mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN &&
@@ -1672,7 +1672,17 @@ void Board::StartLevel()
 		 mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_ZOMBIQUARIUM &&
 		 !mApp->IsSquirrelLevel());
 
-	if (aCanSpawnBoss && !mApp->IsFinalBossLevel() && GetBossZombie() == nullptr)
+	bool aHasAllyBoss = false;
+	for (Zombie* aZombie : mZombies)
+	{
+		if (!aZombie->mDead && aZombie->mZombieType == ZombieType::ZOMBIE_BOSS && aZombie->mMindControlled)
+		{
+			aHasAllyBoss = true;
+			break;
+		}
+	}
+
+	if (aCanSpawnBoss && !aHasAllyBoss)
 	{
 		Zombie::PreloadZombieResources(ZombieType::ZOMBIE_BOSS);
 		Zombie* aBoss = AddZombieInRow(ZombieType::ZOMBIE_BOSS, 0, 0);
@@ -1681,6 +1691,8 @@ void Board::StartLevel()
 			aBoss->StartMindControlled();
 		}
 	}
+
+	// --- КОНЕЦ БЛОКА АВТОСПАВНА ЗОМБОССА ---
 
 	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ICE ||
 		mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN ||
@@ -1691,9 +1703,9 @@ void Board::StartLevel()
 		return;
 
 	mApp->mMusic->StartGameMusic();
+
+
 }
-
-
 
 LawnMower* Board::GetBottomLawnMower()
 {
@@ -1704,7 +1716,7 @@ LawnMower* Board::GetBottomLawnMower()
 			continue;
 		if (aLawnMower->mMowerState == LawnMowerState::MOWER_TRIGGERED || aLawnMower->mMowerState == LawnMowerState::MOWER_SQUISHED)
 			continue;
-
+ 
 		if (aBottomMower == nullptr || aBottomMower->mRow < aLawnMower->mRow)
 		{
 			aBottomMower = aLawnMower;
@@ -4407,67 +4419,9 @@ void Board::MouseDown(int x, int y, int theClickCount)
 	if (mTimeStopCounter > 0)
 		return;
 
-	if (mApp->mGameScene == GameScenes::SCENE_PLAYING && mApp->mModCursorMode > 0 && theClickCount > 0)
-	{
-		if (mMenuButton->IsMouseOver())
-		{
-			// пропускаем клик по кнопке меню, чтобы можно было открыть настройки
-		}
-		else if (mApp->mModCursorMode == 1) // Спавн растения
-		{
-			int aGridX = PixelToGridX(x, y);
-			int aGridY = PixelToGridY(x, y);
-			if (aGridX >= 0 && aGridX < MAX_GRID_SIZE_X && aGridY >= 0 && aGridY < MAX_GRID_SIZE_Y)
-			{
-				SeedType aSeed = static_cast<SeedType>(mApp->mModSelectedPlant);
-				AddPlant(aGridX, aGridY, aSeed, SeedType::SEED_NONE);
-				return;
-			}
-		}
-		else if (mApp->mModCursorMode == 2) // Спавн зомби
-		{
-			int aGridX = PixelToGridX(x, y);
-			int aGridY = PixelToGridY(x, y);
-			if (aGridX >= 0 && aGridX < MAX_GRID_SIZE_X && aGridY >= 0 && aGridY < MAX_GRID_SIZE_Y)
-			{
-				ZombieType aZombType = static_cast<ZombieType>(mApp->mModSelectedZombie);
-				Zombie::PreloadZombieResources(aZombType);
-				Zombie* aZombie = AddZombieInRow(aZombType, aGridY, mCurrentWave);
-				if (aZombie && aZombType != ZombieType::ZOMBIE_BOSS)
-				{
-					aZombie->mPosX = GridToPixelX(aGridX, aGridY);
-					aZombie->mX = static_cast<int>(aZombie->mPosX);
-				}
-				return;
-			}
-		}
-		else if (mApp->mModCursorMode == 3) // Эффект на зомби
-		{
-			Zombie* aZombie = ZombieHitTest(x, y);
-			if (aZombie)
-			{
-				switch (mApp->mModSelectedEffect)
-				{
-				case 0: if (!aZombie->mMindControlled) aZombie->StartMindControlled(); break;
-				case 1: aZombie->HitIceTrap(); break;
-				case 2: aZombie->ApplyButter(); break;
-				case 3: aZombie->ApplyChill(false); break;
-				case 4: aZombie->TakeDamage(1800, 18U); break;
-				case 5: aZombie->mScaleZombie = 1.5f; aZombie->UpdateAnimSpeed(); break;
-				case 6: aZombie->mScaleZombie = 0.5f; aZombie->UpdateAnimSpeed(); break;
-				}
-				return;
-			}
-		}
-	}
-
-	
-
-		
-			HitResult aHitResult;
+	HitResult aHitResult;
 	MouseHitTest(x, y, &aHitResult);
 	if (mChallenge->MouseDown(x, y, theClickCount, &aHitResult))
-
 		return;
 
 	if (mMenuButton->IsMouseOver() && CanInteractWithBoardButtons() && theClickCount > 0)
@@ -6500,7 +6454,7 @@ void Board::DrawGameObjects(Graphics* g)
 			break;
 		}
 
-		case RenderObjectType::RENDER_ITEM_ZOMBIE_BUNGEE_TARGET:
+						case RenderObjectType::RENDER_ITEM_ZOMBIE_BUNGEE_TARGET:
 		{
 			Zombie* aZombie = aRenderItem.mZombie;
 			aZombie->DrawBungeeTarget(g);
@@ -6509,11 +6463,13 @@ void Board::DrawGameObjects(Graphics* g)
 
 		case RenderObjectType::RENDER_ITEM_BOSS_PART:
 		{
-			Zombie* aBossZombie = GetBossZombie();
-			if (aBossZombie && aBossZombie->BeginDraw(g))
+			for (Zombie* aBossZombie : mZombies)
 			{
-				aBossZombie->DrawBossPart(g, aRenderItem.mBossPart);
-				aBossZombie->EndDraw(g);
+				if (!aBossZombie->mDead && aBossZombie->mZombieType == ZombieType::ZOMBIE_BOSS && aBossZombie->BeginDraw(g))
+				{
+					aBossZombie->DrawBossPart(g, aRenderItem.mBossPart);
+					aBossZombie->EndDraw(g);
+				}
 			}
 			break;
 		}
@@ -9321,17 +9277,21 @@ bool Board::BungeeIsTargetingCell(int theGridX, int theGridY)
 
 Zombie* Board::GetBossZombie()
 {
+	Zombie* aFallbackBoss = nullptr;
 	for (Zombie* aZombie : mZombies)
 	{
 		if (aZombie->mDead)
 			continue;
 		if (aZombie->mZombieType == ZombieType::ZOMBIE_BOSS)
 		{
-			return aZombie;
+			if (!aZombie->mMindControlled)
+				return aZombie;
+			aFallbackBoss = aZombie;
 		}
 	}
-	return nullptr;
+	return aFallbackBoss;
 }
+
 
 Plant* Board::FindUmbrellaPlant(int theGridX, int theGridY)
 {
