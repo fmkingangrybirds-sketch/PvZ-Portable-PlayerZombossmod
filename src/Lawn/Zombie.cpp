@@ -120,12 +120,10 @@ static ZombieType gBossZombieList[] = {
 	ZombieType::ZOMBIE_TRAFFIC_CONE,
 	ZombieType::ZOMBIE_PAIL,
 	ZombieType::ZOMBIE_FOOTBALL,
-	ZombieType::ZOMBIE_POLEVAULTER,
 	ZombieType::ZOMBIE_JACK_IN_THE_BOX,
 	ZombieType::ZOMBIE_LADDER,
 	ZombieType::ZOMBIE_ZAMBONI,
 	ZombieType::ZOMBIE_CATAPULT,
-	ZombieType::ZOMBIE_POGO,
 	ZombieType::ZOMBIE_NEWSPAPER,
 	ZombieType::ZOMBIE_DOOR,
 	ZombieType::ZOMBIE_DANCER,
@@ -7263,7 +7261,7 @@ void Zombie::EatZombie(Zombie* theZombie)
 	if (theZombie == nullptr || theZombie->IsDeadOrDying())
 		return;
 
-	int aDamage = 100;
+	int aDamage = 4;
 	if (mZombieType == ZombieType::ZOMBIE_NEWSPAPER && mZombiePhase == ZombiePhase::PHASE_NEWSPAPER_MAD)
 	{
 		aDamage *= 3; // Сохраняем тройной урон для газетчика в ярости
