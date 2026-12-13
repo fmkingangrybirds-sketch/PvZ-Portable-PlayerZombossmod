@@ -284,6 +284,7 @@ public:
 	uint32_t				mDemoRecordFileLimit;
 	size_t					mDemoPlayIndex; // -playnum: index into the timestamp/name-ordered recording list
 	double					mDemoPlaySpeed; // -playspeed: demo playback speed multiplier; 0 runs uncapped
+	int						mDemoStepCountdown;
 	uint32_t				mDemoLastDrawTick;
 	Buffer					mDemoBuffer;
 	int						mLastDemoMouseX;
@@ -552,6 +553,8 @@ public:
 	void					WriteDemoBuffer();
 	bool					ReadDemoBuffer(std::string &theError);
 	void					SetDemoPlaySpeed(double theSpeed);
+	void					SetDemoPlayPaused(bool thePaused);
+	void					UpdateDemoWindowTitle();
 
 	// Registry access methods
 	bool					RegistryReadString(const std::string& theValueName, std::string* theString);
