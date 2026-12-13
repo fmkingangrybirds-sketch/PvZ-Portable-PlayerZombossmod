@@ -7261,22 +7261,19 @@ void Zombie::EatZombie(Zombie* theZombie)
 	if (theZombie == nullptr || theZombie->IsDeadOrDying())
 		return;
 
-	int aDamage = 4;
+	StartEating();
+
+	if (mChilledCounter > 0 && mZombieAge % 2 == 1)
+		return;
+
+	int aDamage = DAMAGE_PER_EAT;
 	if (mZombieType == ZombieType::ZOMBIE_NEWSPAPER && mZombiePhase == ZombiePhase::PHASE_NEWSPAPER_MAD)
 	{
-		aDamage *= 3; // Сохраняем тройной урон для газетчика в ярости
-	}
-
-	// Если грызут Зомбосса, наносим урон напрямую по корпусу
-	if (theZombie->mZombieType == ZombieType::ZOMBIE_BOSS)
-	{
-		theZombie->TakeDamage(aDamage, 0U);
-		return;
+		aDamage *= 3;
 	}
 
 	theZombie->TakeDamage(aDamage, 0U);
 }
-
 
 
 bool Zombie::TrySpawnLevelAward()
