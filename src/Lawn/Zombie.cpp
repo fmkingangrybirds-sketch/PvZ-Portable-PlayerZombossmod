@@ -2489,8 +2489,8 @@ void Zombie::UpdateZombiePeaHead()
 
 		float aOriginX = mPosX + aTransform.mTransX - 9.0f;
 		float aOriginY = mPosY + aTransform.mTransY + 6.0f - mAltitude;
-#ifdef PVZP_DO_FIX_BUGS
-		if (mMindControlled)  // hypnotized: fire a friendly pea instead
+
+		if (mMindControlled)
 		{
 			aOriginX += 90.0f * mScaleZombie;
 			Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder, mRow, ProjectileType::PROJECTILE_PEA);
@@ -2501,42 +2501,8 @@ void Zombie::UpdateZombiePeaHead()
 			Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder, mRow, ProjectileType::PROJECTILE_ZOMBIE_PEA);
 			aProjectile->mMotionType = ProjectileMotion::MOTION_BACKWARDS;
 		}
-#else
-		Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder, mRow, ProjectileType::PROJECTILE_ZOMBIE_PEA);
-		aProjectile->mMotionType = ProjectileMotion::MOTION_BACKWARDS;
-#endif
 
 		mPhaseCounter = 150;
-	}
-}
-
-void Zombie::BurnRow(int theRow)  // only used by the PVZP_DO_FIX_BUGS jalapeno zombie fix
-{
-	for (Zombie* aZombie : mBoard->mZombies)
-	{
-		if (aZombie->mDead)
-			continue;
-		if ((aZombie->mZombieType == ZombieType::ZOMBIE_BOSS || aZombie->mRow == theRow) && aZombie->EffectedByDamage(127))
-		{
-			aZombie->RemoveColdEffects();
-			aZombie->ApplyBurn();
-		}
-	}
-
-	for (GridItem* aGridItem : mBoard->mGridItems)
-	{
-		if (aGridItem->mDead)
-			continue;
-		if (aGridItem->mGridY == theRow && aGridItem->mGridItemType == GridItemType::GRIDITEM_LADDER)
-		{
-			aGridItem->GridItemDie();
-		}
-	}
-
-	Zombie* aBossZombie = mBoard->GetBossZombie();
-	if (aBossZombie && aBossZombie->mFireballRow == theRow)
-	{
-		aBossZombie->BossDestroyIceballInRow();
 	}
 }
 
@@ -2552,10 +2518,22 @@ void Zombie::UpdateZombieJalapenoHead()
 		mBoard->DoFwoosh(mRow);
 		mBoard->ShakeBoard(3, -4);
 
-#ifdef PVZP_DO_FIX_BUGS
 		if (mMindControlled)
 		{
-			BurnRow(mRow);
+			for (Zombie* aTarget : mBoard->mZombies)
+			{
+				if (aTarget->mDead || aTarget == this || aTarget->IsDeadOrDying() || aTarget->mMindControlled)
+					continue;
+
+				if (aTarget->mRow == mRow || aTarget->mZombieType == ZombieType::ZOMBIE_BOSS)
+				{
+					aTarget->RemoveColdEffects();
+					aTarget->ApplyBurn();
+				}
+			}
+
+			mBoard->mIceTimer[mRow] = 0;
+			mBoard->mIceMinX[mRow] = BOARD_ICE_START;
 		}
 		else
 		{
@@ -2563,7 +2541,6 @@ void Zombie::UpdateZombieJalapenoHead()
 			{
 				if (aPlant->mDead)
 					continue;
-				//Rect aPlantRect = aPlant->GetPlantRect();
 				if (aPlant->mRow == mRow && !aPlant->NotOnGround())
 				{
 					mBoard->mPlantsEaten++;
@@ -2571,96 +2548,16 @@ void Zombie::UpdateZombieJalapenoHead()
 				}
 			}
 		}
-#else
-		for (Plant* aPlant : mBoard->mPlants)
-		{
-			if (aPlant->mDead)
-				continue;
-			//Rect aPlantRect = aPlant->GetPlantRect();
-			if (aPlant->mRow == mRow && !aPlant->NotOnGround())
-			{
-				mBoard->mPlantsEaten++;
-				aPlant->Die();
-			}
-		}
-#endif
+
 		DieNoLoot();
-	}
-}
-
-void Zombie::UpdateZombieGatlingHead()
-{
-	if (!mHasHead)
-		return;
-
-	if (mPhaseCounter == 100)
-	{
-		Reanimation* aHeadReanim = mApp->ReanimationGet(mSpecialHeadReanimID);
-		aHeadReanim->PlayReanim("anim_shooting", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 38.0f);
-	}
-	else if (mPhaseCounter == 18 || mPhaseCounter == 35 || mPhaseCounter == 51 || mPhaseCounter == 68)
-	{
-		mApp->PlayFoley(FoleyType::FOLEY_THROW);
-
-		Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
-		int aTrackIndex = aBodyReanim->FindTrackIndex("anim_head1");
-		ReanimatorTransform aTransform;
-		aBodyReanim->GetCurrentTransform(aTrackIndex, &aTransform);
-
-		float aOriginX = mPosX + aTransform.mTransX - 9.0f;
-		float aOriginY = mPosY + aTransform.mTransY + 6.0f;
-#ifdef PVZP_DO_FIX_BUGS
-		if (mMindControlled)  // hypnotized: fire a friendly pea instead
-		{
-			aOriginX += 90.0f * mScaleZombie;
-			Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder, mRow, ProjectileType::PROJECTILE_PEA);
-			aProjectile->mDamageRangeFlags = 1;
-		}
-		else
-		{
-			Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder, mRow, ProjectileType::PROJECTILE_ZOMBIE_PEA);
-			aProjectile->mMotionType = ProjectileMotion::MOTION_BACKWARDS;
-		}
-#else
-		Projectile* aProjectile = mBoard->AddProjectile(aOriginX, aOriginY, mRenderOrder, mRow, ProjectileType::PROJECTILE_ZOMBIE_PEA);
-		aProjectile->mMotionType = ProjectileMotion::MOTION_BACKWARDS;
-#endif
-	}
-	else if (mPhaseCounter == 0)
-	{
-		Reanimation* aHeadReanim = mApp->ReanimationGet(mSpecialHeadReanimID);
-		aHeadReanim->PlayReanim("anim_head_idle", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 15.0f);
-		mPhaseCounter = 150;
 	}
 }
 
 void Zombie::UpdateZombieSquashHead()
 {
-	if (mHasHead && mIsEating && mZombiePhase == ZombiePhase::PHASE_SQUASH_PRE_LAUNCH)
-	{
-		StopEating();
-		PlayZombieReanim("anim_idle", ReanimLoopType::REANIM_LOOP, 20, 12.0f);
-		mHasHead = false;
-
-		Reanimation* aHeadReanim = mApp->ReanimationGet(mSpecialHeadReanimID);
-		aHeadReanim->PlayReanim("anim_jumpup", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 24.0f);
-		aHeadReanim->mRenderOrder = mRenderOrder + 1;
-		aHeadReanim->SetPosition(mPosX + 6.0f, mPosY - 21.0f);
-
-		Reanimation* aBodyReanim = mApp->ReanimationGet(mBodyReanimID);
-		ReanimatorTrackInstance* aTrackInstance = aBodyReanim->GetTrackInstanceByName("anim_head1");
-		AttachmentDetach(aTrackInstance->mAttachmentID);
-		aHeadReanim->OverrideScale(0.75f, 0.75f);
-		aHeadReanim->mOverlayMatrix.m10 = 0.0f;
-
-		mZombiePhase = ZombiePhase::PHASE_SQUASH_RISING;
-		mPhaseCounter = 95;
-	}
-
 	if (mZombiePhase == ZombiePhase::PHASE_SQUASH_RISING)
 	{
 		int aDestX = mBoard->GridToPixelX(mBoard->PixelToGridXKeepOnBoard(mX, mY), mRow);
-#ifdef PVZP_DO_FIX_BUGS
 		if (mMindControlled)
 		{
 			Zombie* aZombie = FindZombieTarget();
@@ -2673,7 +2570,7 @@ void Zombie::UpdateZombieSquashHead()
 				aDestX += 90.0f * mScaleZombie;
 			}
 		}
-#endif
+
 		int aPosX = PvzpAnimateCurve(50, 20, mPhaseCounter, 0, aDestX - mPosX, PvzpCurves::CURVE_EASE_IN_OUT);
 		int aPosY = PvzpAnimateCurve(50, 20, mPhaseCounter, 0, -20, PvzpCurves::CURVE_EASE_IN_OUT);
 
@@ -2682,7 +2579,6 @@ void Zombie::UpdateZombieSquashHead()
 
 		if (mPhaseCounter == 0)
 		{
-			aHeadReanim = mApp->ReanimationGet(mSpecialHeadReanimID);
 			aHeadReanim->PlayReanim("anim_jumpdown", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 0, 60.0f);
 			mZombiePhase = ZombiePhase::PHASE_SQUASH_FALLING;
 			mPhaseCounter = 10;
@@ -2693,7 +2589,6 @@ void Zombie::UpdateZombieSquashHead()
 	{
 		int aPosY = PvzpAnimateCurve(10, 0, mPhaseCounter, -20, 74, PvzpCurves::CURVE_LINEAR);
 		int aDestX = mBoard->GridToPixelX(mBoard->PixelToGridXKeepOnBoard(mX, mY), mRow);
-#ifdef PVZP_DO_FIX_BUGS
 		if (mMindControlled)
 		{
 			Zombie* aZombie = FindZombieTarget();
@@ -2706,21 +2601,19 @@ void Zombie::UpdateZombieSquashHead()
 				aDestX += 90.0f * mScaleZombie;
 			}
 		}
-#endif
 
 		Reanimation* aHeadReanim = mApp->ReanimationGet(mSpecialHeadReanimID);
 		aHeadReanim->SetPosition(mPosX + 6.0f + aDestX - mPosX, mPosY - 21.0f + aPosY);
 
 		if (mPhaseCounter == 2)
 		{
-#ifdef PVZP_DO_FIX_BUGS
-			if (mMindControlled)  // hypnotized: squash zombies instead
+			if (mMindControlled)
 			{
-				Rect aAttackRect(aDestX - 73, mPosY + 4, 65, 90);  // rect values not verified, TBD
+				Rect aAttackRect(aDestX - 20, mPosY + 4, 85, 90);
 
 				for (Zombie* aZombie : mBoard->mZombies)
 				{
-					if (aZombie->mDead)
+					if (aZombie->mDead || aZombie->mMindControlled || aZombie == this)
 						continue;
 					if ((aZombie->mRow == mRow || aZombie->mZombieType == ZombieType::ZOMBIE_BOSS) && aZombie->EffectedByDamage(13U))
 					{
@@ -2736,9 +2629,6 @@ void Zombie::UpdateZombieSquashHead()
 			{
 				SquishAllInSquare(mBoard->PixelToGridXKeepOnBoard(mX, mY), mRow, ZombieAttackType::ATTACKTYPE_CHEW);
 			}
-#else
-			SquishAllInSquare(mBoard->PixelToGridXKeepOnBoard(mX, mY), mRow, ZombieAttackType::ATTACKTYPE_CHEW);
-#endif
 		}
 
 		if (mPhaseCounter == 0)
