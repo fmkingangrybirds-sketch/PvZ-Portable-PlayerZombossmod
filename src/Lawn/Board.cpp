@@ -1216,7 +1216,7 @@ void Board::InitZombieWavesForLevel(int theForLevel)
 void Board::InitZombieWaves()
 {
 	// Обновляем сид генератора при каждом запуске/перезапуске уровня
-	RandSeed(static_cast<uint32_t>(SDL_GetTicks()) ^ static_cast<uint32_t>(mBoardUpdateCounter + 1));
+	srand(static_cast<unsigned int>(SDL_GetTicks()) ^ static_cast<unsigned int>(time(nullptr)) ^ static_cast<unsigned int>(mBoardUpdateCounter + 1));
 
 	memset(mZombieAllowed, false, sizeof(mZombieAllowed));
 	if (mApp->IsAdventureMode())

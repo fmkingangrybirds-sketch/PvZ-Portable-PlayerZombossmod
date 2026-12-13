@@ -9973,10 +9973,11 @@ void Zombie::BossSpawnAttack()
 		mSummonCounter = RandRangeInt(150, 250);
 	}
 
-	if (mMindControlled)
+		if (mMindControlled)
 	{
-		// Индекс 1 — это 2-я линия сверху (0 — 1-я, 1 — 2-я, 2 — 3-я и т.д.)
-		mTargetRow = mBoard->RowCanHaveZombies(1) ? 1 : mBoard->PickRowForNewZombie(ZombieType::ZOMBIE_NORMAL);
+		mTargetRow = mBoard->RowCanHaveZombies(0) ? 0 : mBoard->PickRowForNewZombie(ZombieType::ZOMBIE_NORMAL);
+	
+
 	}
 	else
 	{
@@ -9999,6 +10000,11 @@ void Zombie::BossSpawnAttack()
 
 void Zombie::BossSpawnContact()
 {
+	if (mMindControlled && mBoard->RowCanHaveZombies(0))
+	{
+		mTargetRow = 0;
+	}
+
 	int aZombieTypeCount = std::size(gBossZombieList);
 	if (mTargetRow == 0)
 	{
@@ -10014,7 +10020,12 @@ void Zombie::BossSpawnContact()
 		if (mMindControlled)
 		{
 			aZombie->mPosX = 220.0f;
+			aZombie->SetRow(mTargetRow);
+			aZombie->mPosY = aZombie->GetPosYBasedOnRow(mTargetRow);
+			aZombie->mX = static_cast<int>(aZombie->mPosX);
+			aZombie->mY = static_cast<int>(aZombie->mPosY);
 			aZombie->StartMindControlled();
+			aZombie->UpdateReanim();
 		}
 		else
 		{
@@ -10030,6 +10041,7 @@ void Zombie::BossSpawnContact()
 		}
 	}
 }
+
 
 
 
