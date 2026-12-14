@@ -9973,7 +9973,7 @@ void Zombie::BossSpawnAttack()
 		mSummonCounter = RandRangeInt(150, 250);
 	}
 
-	mTargetRow = mBoard->PickRowForNewZombie(ZombieType::ZOMBIE_NORMAL);
+	mTargetRow = 1; // 2-я линия сверху (индекс 1)
 
 	const char* aTrackName;
 	switch (mTargetRow)
@@ -9992,22 +9992,18 @@ void Zombie::BossSpawnAttack()
 void Zombie::BossSpawnContact()
 {
 	int aZombieTypeCount = std::size(gBossZombieList);
-	if (mTargetRow == 0)
-	{
-		PVZP_ASSERT(gBossZombieList[aZombieTypeCount - 1] == ZombieType::ZOMBIE_GARGANTUAR);
-		aZombieTypeCount--;
-	}
+	int aSpawnRow = 1; // 2-я линия сверху (индекс 1)
 
 	ZombieType aZombieType = PvzpPickFromArray(gBossZombieList, aZombieTypeCount);
 
-	Zombie* aZombie = mBoard->AddZombieInRow(aZombieType, mTargetRow, 0);
+	Zombie* aZombie = mBoard->AddZombieInRow(aZombieType, aSpawnRow, 0);
 	if (aZombie)
 	{
 		if (mMindControlled)
 		{
 			aZombie->mPosX = RandRangeFloat(220.0f, 520.0f);
-			aZombie->SetRow(mTargetRow);
-			aZombie->mPosY = aZombie->GetPosYBasedOnRow(mTargetRow);
+			aZombie->SetRow(aSpawnRow);
+			aZombie->mPosY = aZombie->GetPosYBasedOnRow(aSpawnRow);
 			aZombie->mX = static_cast<int>(aZombie->mPosX);
 			aZombie->mY = static_cast<int>(aZombie->mPosY);
 			aZombie->StartMindControlled();
@@ -10027,7 +10023,6 @@ void Zombie::BossSpawnContact()
 		}
 	}
 }
-
 
 void Zombie::BossStompAttack()
 {
