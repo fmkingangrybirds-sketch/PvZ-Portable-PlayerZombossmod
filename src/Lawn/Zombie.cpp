@@ -6544,17 +6544,19 @@ Zombie* Zombie::FindZombieTarget()
 				continue;
 		}
 		else
+		
 		{
-			// Союзный Зомбосс стоит слева (X = 10..100). Останавливаем врагов перед ним:
+		
 			if (aZombie->mMindControlled && !mMindControlled)
 			{
-				if (aAttackRect.mX <= 115 && aAttackRect.mX + aAttackRect.mWidth >= 10)
+				if (aAttackRect.mX <= 195 && aAttackRect.mX + aAttackRect.mWidth >= 120)
 				{
 					return aZombie;
 				}
 			}
 			continue;
 		}
+
 
 		Rect aTargetRect = aZombie->GetZombieRect();
 		if (GetRectOverlap(aAttackRect, aTargetRect) > 0)
@@ -7130,14 +7132,15 @@ void Zombie::StartMindControlled()
 
 				mRelatedZombieID = ZombieID::ZOMBIEID_NULL;
 	}
-	else if (mZombieType == ZombieType::ZOMBIE_BOSS)
+		else if (mZombieType == ZombieType::ZOMBIE_BOSS)
 	{
-		mZombieRect = Rect(10, 80, 90, 430);
+		mZombieRect = Rect(120, 80, 75, 430);
 		if (mZombiePhase == ZombiePhase::PHASE_BOSS_ENTER)
 		{
 			BossPlayIdle();
 		}
 	}
+
 	else
 	{
 		Zombie* aZombie = mBoard->ZombieTryToGet(mRelatedZombieID);
