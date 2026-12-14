@@ -64,9 +64,9 @@ GameSelectorOverlay::GameSelectorOverlay(GameSelector* theGameSelector)
 
 GameSelector::GameSelector(LawnApp* theApp)
 {
+	mResourceGroups.Acquire("DelayLoad_Zombatar");
+	mResourceGroups.Acquire("DelayLoad_Almanac");
 
-
-	
 	mApp = theApp;
 	mLevel = 1;
 	mLoading = false;
@@ -190,7 +190,6 @@ GameSelector::GameSelector(LawnApp* theApp)
 	mZenGardenButton->Resize(0, 0, 130, 130);
 	mZenGardenButton->mMouseVisible = false;
 	mZenGardenButton->mClip = false;
-	
 
 	mOptionsButton = MakeNewButton(
 		GameSelector::GameSelector_Options,
@@ -344,12 +343,9 @@ GameSelector::GameSelector(LawnApp* theApp)
 	mStartY = 0;
 	mDestX = 0;
 	mDestY = 0;
-
-	
-		mZombatarWidget = std::make_unique<ZombatarWidget>(this);
+	mZombatarWidget = std::make_unique<ZombatarWidget>(this);
 	mAchievementsWidget = std::make_unique<AchievementsWidget>(this->mApp);
 	mAchievementsWidget->Move(0, mApp->mHeight);
-
 
 	// Add as children in z-order (bottom to top).
 	AddWidget(mAchievementsButton);
@@ -501,13 +497,34 @@ void GameSelector::SyncProfile(bool theShowLoading)
 	if (mApp->mPlayerInfo)
 		mLevel = mApp->mPlayerInfo->GetLevel();
 	mShowStartButton = true;
-	mMinigamesLocked = false;
-	mPuzzleLocked = false;
-	mSurvivalLocked = false;
+	mMinigamesLocked = true;
+	mPuzzleLocked = true;
+	mSurvivalLocked = true;
 	if (mApp->mPlayerInfo && !mApp->IsIceDemo())
 	{
-		if (mLevel >= 2 || mApp->HasFinishedAdventure())
+		if (mLevel >= 2)
 			mShowStartButton = false;
+
+		if (mApp->HasFinishedAdventure())
+		{
+			mMinigamesLocked = false;
+			mSurvivalLocked = false;
+			mPuzzleLocked = false;
+			mShowStartButton = false;
+		}
+
+		if (mApp->mPlayerInfo->mHasUnlockedMinigames)
+			mMinigamesLocked = false;
+		if (mApp->mPlayerInfo->mHasUnlockedPuzzleMode)
+			mPuzzleLocked = false;
+		if (mApp->mPlayerInfo->mHasUnlockedSurvivalMode)
+			mSurvivalLocked = false;
+
+		if (mApp->IsTrialStageLocked())
+		{
+			mPuzzleLocked = true;
+			mSurvivalLocked = true;
+		}
 	}
 
 	if (mApp->HasFinishedAdventure() && !mApp->IsTrialStageLocked())
@@ -522,7 +539,6 @@ void GameSelector::SyncProfile(bool theShowLoading)
 	BoardInitForPlayer();
 	ReportAchievement::AchievementInitForPlayer(mApp);
 }
-
 
 void GameSelector::Draw(Graphics* g)
 {
@@ -722,7 +738,7 @@ void GameSelector::Update()
 	MarkDirty();
 	UpdateTooltip();
 
-		if (mSlideCounter > 0) {
+	if (mSlideCounter > 0) {
 		int aNewX = PvzpAnimateCurve(75, 0, mSlideCounter, mStartX, mDestX, PvzpCurves::CURVE_EASE_IN_OUT);
 		int aNewY = PvzpAnimateCurve(75, 0, mSlideCounter, mStartY, mDestY, PvzpCurves::CURVE_EASE_IN_OUT);
 		Move(aNewX, aNewY);
@@ -1363,7 +1379,6 @@ void GameSelector::ShowZombatarScreen()
 	else
 		mZombatarWidget->Open();
 }
-
 
 void GameSelector::ShowAchievementsScreen()
 {
