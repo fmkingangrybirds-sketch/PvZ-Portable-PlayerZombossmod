@@ -2523,19 +2523,90 @@ void Zombie::UpdateZombieJalapenoHead()
 
 void Zombie::UpdateZombieSquashHead()
 {
+	if (mZombiePhase == ZombiePhase::PHASE_SQUASH_PRE_LAUNCH && mMindControlled && mHasHead)
+	{
+		Zombie* aTarget = nullptr;
+		for (Zombie* aZombie : mBoard->mZombies)
+		{
+			if (aZombie->mDead || aZombie->mMindControlled || aZombie == this || aZombie->IsDeadOrDying())
+				continue;
+
+			if (aZombie->mZombieType == ZombieType::ZOMBIE_BOSS)
+			{
+				if (mPosX + 90.0f >= 680.0f && aZombie->EffectedByDamage(13U))
+				{
+					aTarget = aZombie;
+					break;
+				}
+				continue;
+			}
+
+			if (aZombie->mRow == mRow && aZombie->EffectedByDamage(13U))
+			{
+				float aDist = aZombie->mPosX - mPosX;
+				if (aDist >= -20.0f && aDist <= 95.0f)
+				{
+					aTarget = aZombie;
+					break;
+				}
+			}
+		}
+
+		if (aTarget)
+		{
+			StopEating();
+			mHasHead = false;
+			mZombiePhase = ZombiePhase::PHASE_SQUASH_RISING;
+			mPhaseCounter = 50;
+
+			Reanimation* aHeadReanim = mApp->ReanimationGet(mSpecialHeadReanimID);
+			if (aHeadReanim)
+			{
+				aHeadReanim->mIsAttachment = false;
+				aHeadReanim->mOverlayMatrix.m00 = -0.75f * mScaleZombie;
+				aHeadReanim->mOverlayMatrix.m11 = 0.75f * mScaleZombie;
+				aHeadReanim->SetPosition(mPosX + 6.0f, mPosY - 21.0f);
+				aHeadReanim->PlayReanim("anim_look", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 0, 24.0f);
+			}
+			mApp->PlayFoley(FoleyType::FOLEY_SQUASH_HMM);
+			return;
+		}
+	}
+
 	if (mZombiePhase == ZombiePhase::PHASE_SQUASH_RISING)
 	{
 		int aDestX = mBoard->GridToPixelX(mBoard->PixelToGridXKeepOnBoard(mX, mY), mRow);
 		if (mMindControlled)
 		{
-			Zombie* aZombie = FindZombieTarget();
+			Zombie* aZombie = nullptr;
+			float aMinDist = 9999.0f;
+			for (Zombie* aCandidate : mBoard->mZombies)
+			{
+				if (aCandidate->mDead || aCandidate->mMindControlled || aCandidate == this || aCandidate->IsDeadOrDying())
+					continue;
+				if (aCandidate->mZombieType == ZombieType::ZOMBIE_BOSS && mPosX + 90.0f >= 680.0f)
+				{
+					aZombie = aCandidate;
+					break;
+				}
+				if (aCandidate->mRow == mRow && aCandidate->mPosX >= mPosX - 30.0f)
+				{
+					float aDist = aCandidate->mPosX - mPosX;
+					if (aDist < aMinDist)
+					{
+						aMinDist = aDist;
+						aZombie = aCandidate;
+					}
+				}
+			}
+
 			if (aZombie)
 			{
-				aDestX = aZombie->ZombieTargetLeadX(0.0f);
+				aDestX = (aZombie->mZombieType == ZombieType::ZOMBIE_BOSS) ? 720 : static_cast<int>(aZombie->ZombieTargetLeadX(0.0f));
 			}
 			else
 			{
-				aDestX += 90.0f * mScaleZombie;
+				aDestX += static_cast<int>(90.0f * mScaleZombie);
 			}
 		}
 
@@ -2559,14 +2630,35 @@ void Zombie::UpdateZombieSquashHead()
 		int aDestX = mBoard->GridToPixelX(mBoard->PixelToGridXKeepOnBoard(mX, mY), mRow);
 		if (mMindControlled)
 		{
-			Zombie* aZombie = FindZombieTarget();
+			Zombie* aZombie = nullptr;
+			float aMinDist = 9999.0f;
+			for (Zombie* aCandidate : mBoard->mZombies)
+			{
+				if (aCandidate->mDead || aCandidate->mMindControlled || aCandidate == this || aCandidate->IsDeadOrDying())
+					continue;
+				if (aCandidate->mZombieType == ZombieType::ZOMBIE_BOSS && mPosX + 90.0f >= 680.0f)
+				{
+					aZombie = aCandidate;
+					break;
+				}
+				if (aCandidate->mRow == mRow && aCandidate->mPosX >= mPosX - 30.0f)
+				{
+					float aDist = aCandidate->mPosX - mPosX;
+					if (aDist < aMinDist)
+					{
+						aMinDist = aDist;
+						aZombie = aCandidate;
+					}
+				}
+			}
+
 			if (aZombie)
 			{
-				aDestX = aZombie->ZombieTargetLeadX(0.0f);
+				aDestX = (aZombie->mZombieType == ZombieType::ZOMBIE_BOSS) ? 720 : static_cast<int>(aZombie->ZombieTargetLeadX(0.0f));
 			}
 			else
 			{
-				aDestX += 90.0f * mScaleZombie;
+				aDestX += static_cast<int>(90.0f * mScaleZombie);
 			}
 		}
 
@@ -2612,12 +2704,16 @@ void Zombie::UpdateZombieSquashHead()
 	if (mZombiePhase == ZombiePhase::PHASE_SQUASH_DONE_FALLING && mPhaseCounter == 0)
 	{
 		Reanimation* aHeadReanim = mApp->ReanimationGet(mSpecialHeadReanimID);
-		aHeadReanim->ReanimationDie();
-		mSpecialHeadReanimID = ReanimationID::REANIMATIONID_NULL;
+		if (aHeadReanim)
+		{
+			aHeadReanim->ReanimationDie();
+			mSpecialHeadReanimID = ReanimationID::REANIMATIONID_NULL;
+		}
 
 		TakeDamage(1800, 9U);
 	}
 }
+
 void Zombie::UpdateZombieGatlingHead()
 {
 	if (!mHasHead)
@@ -4046,7 +4142,11 @@ bool Zombie::ZombieNotWalking()
 		mZombieType == ZombieType::ZOMBIE_BOSS ||
 		mZombiePhase == ZombiePhase::PHASE_DANCER_RAISE_LEFT_1 ||
 		mZombiePhase == ZombiePhase::PHASE_DANCER_WALK_TO_RAISE ||
-		mZombiePhase == ZombiePhase::PHASE_DANCER_RAISE_LEFT_2)
+		mZombiePhase == ZombiePhase::PHASE_DANCER_RAISE_LEFT_2 ||
+		mZombiePhase == ZombiePhase::PHASE_SQUASH_RISING ||
+		mZombiePhase == ZombiePhase::PHASE_SQUASH_FALLING ||
+		mZombiePhase == ZombiePhase::PHASE_SQUASH_DONE_FALLING )
+
 	{
 		return true;
 	}
@@ -6936,12 +7036,13 @@ void Zombie::StopEating()
 
 void Zombie::CheckIfPreyCaught()
 {
-	if (mZombieType == ZombieType::ZOMBIE_BUNGEE ||
+		if (mZombieType == ZombieType::ZOMBIE_BUNGEE ||
 		mZombieType == ZombieType::ZOMBIE_GARGANTUAR ||
 		mZombieType == ZombieType::ZOMBIE_REDEYE_GARGANTUAR ||
 		mZombieType == ZombieType::ZOMBIE_ZAMBONI ||
 		mZombieType == ZombieType::ZOMBIE_CATAPULT ||
 		mZombieType == ZombieType::ZOMBIE_BOSS ||
+		mZombieType == ZombieType::ZOMBIE_SQUASH_HEAD ||
 		IsBouncingPogo() ||
 		IsBobsledTeamWithSled() ||
 		mZombiePhase == ZombiePhase::PHASE_POLEVAULTER_IN_VAULT ||
