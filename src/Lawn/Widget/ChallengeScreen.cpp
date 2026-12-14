@@ -125,11 +125,7 @@ ChallengeScreen::ChallengeScreen(LawnApp* theApp, ChallengePage thePage)
 	mLimboPageUnlocked = false;
 	mClickCount = 0;
 	mLastClickUpdateCnt = 0;
-	mLoadedResourceNames.push_back("DelayLoad_ChallengeScreen");
-
-	for (std::string& resource : mLoadedResourceNames)
-		PvzpLoadResources(resource.c_str());
-
+	
 	mBackButton = MakeNewButton(ChallengeScreen::ChallengeScreen_Back, this, "[BACK_TO_MENU]", nullptr, Sexy::IMAGE_SEEDCHOOSER_BUTTON2,
 		Sexy::IMAGE_SEEDCHOOSER_BUTTON2_GLOW, Sexy::IMAGE_SEEDCHOOSER_BUTTON2_GLOW);
 	mBackButton->mTextDownOffsetX = 1;
@@ -251,35 +247,106 @@ void ChallengeScreen::SetUnlockChallengeIndex(ChallengePage thePage, bool theIsI
 	}
 }
 
-int ChallengeScreen::MoreTrophiesNeeded([[maybe_unused]] int theChallengeIndex)
+int ChallengeScreen::MoreTrophiesNeeded(int theChallengeIndex)
 {
-	return 0;
-}
-
-{
-		for (int aChallengeMode = 0; aChallengeMode < NUM_CHALLENGE_MODES; aChallengeMode++)
+	const ChallengeDefinition& aDef = GetChallengeDefinition(theChallengeIndex);
+	if (mApp->mGameMode == GAMEMODE_UPSELL && mApp->mGameScene == SCENE_LEVEL_INTRO)
 	{
-		const ChallengeDefinition& aDef = GetChallengeDefinition(aChallengeMode);
-		if (aDef.mPage == thePage)
+		return aDef.mChallengeMode == GAMEMODE_CHALLENGE_FINAL_BOSS ? 1 : 0;
+	}
+
+	if (mApp->IsTrialStageLocked())
+	{
+		if (mPageIndex == CHALLENGE_PAGE_PUZZLE && aDef.mChallengeMode >= GAMEMODE_SCARY_POTTER_4)
 		{
-			if (thePage != CHALLENGE_PAGE_PUZZLE || (!theIsIZombie && IsScaryPotterLevel(aDef.mChallengeMode)) || (theIsIZombie && IsIZombieLevel(aDef.mChallengeMode)))
+			return aDef.mChallengeMode == GAMEMODE_SCARY_POTTER_4 ? 1 : 2;
+		}
+		else if (mPageIndex == CHALLENGE_PAGE_CHALLENGE && aDef.mChallengeMode >= GAMEMODE_CHALLENGE_RAINING_SEEDS)
+		{
+			return aDef.mChallengeMode == GAMEMODE_CHALLENGE_RAINING_SEEDS ? 1 : 2;
+		}
+		else if (mPageIndex == CHALLENGE_PAGE_SURVIVAL && aDef.mChallengeMode >= GAMEMODE_SURVIVAL_NORMAL_STAGE_4)
+		{
+			return aDef.mChallengeMode == GAMEMODE_SURVIVAL_NORMAL_STAGE_4 ? 1 : 2;
+		}
+	}
+
+	if (aDef.mPage == CHALLENGE_PAGE_PUZZLE)
+	{
+		if (IsScaryPotterLevel(aDef.mChallengeMode))
+		{
+			int aLevelsCompleted = 0;
+			for (const ChallengeDefinition& aSPDef : gChallengeDefs)
 			{
-				if (AccomplishmentsNeeded(aChallengeMode) <= 0)
+				if (IsScaryPotterLevel(aSPDef.mChallengeMode) && mApp->HasBeatenChallenge(aSPDef.mChallengeMode))
 				{
-					mUnlockChallengeIndex = aChallengeMode;
+					aLevelsCompleted++;
 				}
+			}
+
+			if (aDef.mChallengeMode < GAMEMODE_SCARY_POTTER_4 || mApp->HasFinishedAdventure() || aLevelsCompleted < 3)
+			{
+				return std::clamp(aDef.mChallengeMode - GAMEMODE_SCARY_POTTER_1 - aLevelsCompleted, 0, 9);
+			}
+			else
+			{
+				return aDef.mChallengeMode == GAMEMODE_SCARY_POTTER_4 ? 1 : 2;
+			}
+		}
+		else if (IsIZombieLevel(aDef.mChallengeMode))
+		{
+			int aLevelsCompleted = 0;
+			for (const ChallengeDefinition& aIZDef : gChallengeDefs)
+			{
+				if (IsIZombieLevel(aIZDef.mChallengeMode) && mApp->HasBeatenChallenge(aIZDef.mChallengeMode))
+				{
+					aLevelsCompleted++;
+				}
+			}
+
+			if (aDef.mChallengeMode < GAMEMODE_PUZZLE_I_ZOMBIE_4 || mApp->HasFinishedAdventure() || aLevelsCompleted < 3)
+			{
+				return std::clamp(aDef.mChallengeMode - GAMEMODE_PUZZLE_I_ZOMBIE_1 - aLevelsCompleted, 0, 9);
+			}
+			else
+			{
+				return aDef.mChallengeMode == GAMEMODE_PUZZLE_I_ZOMBIE_4 ? 1 : 2;
 			}
 		}
 	}
+	else
+	{
+		int aIdxInPage = aDef.mRow * 5 + aDef.mCol;
+		if ((aDef.mPage == CHALLENGE_PAGE_CHALLENGE || aDef.mPage == CHALLENGE_PAGE_SURVIVAL) && !mApp->HasFinishedAdventure())
+		{
+			return aIdxInPage < 3 ? 0 : aIdxInPage == 3 ? 1 : 2;
+		}
+		else
+		{
+			int aNumTrophies = mApp->GetNumTrophies(aDef.mPage);
+			if (aDef.mPage == CHALLENGE_PAGE_LIMBO)
+			{
+				return 0;
+			}
+			if (mApp->IsSurvivalEndless(aDef.mChallengeMode))
+			{
+				return 10 - aNumTrophies;
+			}
+			if (aDef.mPage == CHALLENGE_PAGE_SURVIVAL || aDef.mPage == CHALLENGE_PAGE_CHALLENGE)
+			{
+				aNumTrophies += 3;
+			}
+			else
+			{
+				PVZP_ASSERT(false);
+			}
+
+			return aIdxInPage >= aNumTrophies ? aIdxInPage - aNumTrophies + 1 : 0;
+		}
+	}
+
+	Sexy::Unreachable();
 }
-
-int ChallengeScreen::MoreTrophiesNeeded([[maybe_unused]] int theChallengeIndex)
-{
-	return 0;
-}
-
-
-
 
 void ChallengeScreen::UpdateButtons()
 {
