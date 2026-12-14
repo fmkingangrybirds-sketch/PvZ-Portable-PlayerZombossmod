@@ -9973,8 +9973,8 @@ void Zombie::BossSpawnAttack()
 		mSummonCounter = RandRangeInt(150, 250);
 	}
 
-	int aMaxRow = mBoard->StageHas6Rows() ? 5 : 4;
-	mTargetRow = std::min(mRow + 1, aMaxRow);
+		int aMaxRow = mBoard->StageHas6Rows() ? 5 : 4;
+	mTargetRow = RandRangeInt(0, aMaxRow);
 
 	const char* aTrackName;
 	switch (mTargetRow)
@@ -9992,7 +9992,7 @@ void Zombie::BossSpawnAttack()
 
 void Zombie::BossSpawnContact()
 {
-	int aZombieTypeCount = std::size(gBossZombieList);
+		int aZombieTypeCount = std::size(gBossZombieList);
 	int aMaxRow = mBoard->StageHas6Rows() ? 5 : 4;
 	int aSpawnRow = std::clamp(mTargetRow, 0, aMaxRow);
 
@@ -10003,7 +10003,7 @@ void Zombie::BossSpawnContact()
 	{
 		if (mMindControlled)
 		{
-			aZombie->mPosX = 160.0f;
+			aZombie->mPosX = 160.0f; // 2-й столбец по X (перед рукой Зомбосса)
 			aZombie->SetRow(aSpawnRow);
 			aZombie->mPosY = aZombie->GetPosYBasedOnRow(aSpawnRow);
 			aZombie->mX = static_cast<int>(aZombie->mPosX);
@@ -10015,6 +10015,7 @@ void Zombie::BossSpawnContact()
 		{
 			aZombie->mPosX = 600.0f;
 		}
+
 
 		if (aZombie->mZombieType == ZombieType::ZOMBIE_DANCER)
 		{
