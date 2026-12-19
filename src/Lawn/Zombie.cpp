@@ -464,7 +464,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		break;
 	}
 
-	case ZombieType::ZOMBIE_ZAMBONI:
+		case ZombieType::ZOMBIE_ZAMBONI:
 		mBodyHealth = 1350;
 		mAnimFrames = 2;
 		mAnimTicksPerFrame = 8;
@@ -472,9 +472,11 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		aRenderOffset = 8;
 		PlayZombieReanim("anim_drive", ReanimLoopType::REANIM_LOOP, 0, 12.0f);
 		mZombieRect = Rect(0, -13, 153, 140);
-		mZombieAttackRect = Rect(10, -13, 133, 140);
+		// Узкая зона атаки только на переднем капоте (было Rect(10, -13, 133, 140))
+		mZombieAttackRect = Rect(-10, -13, 65, 140);
 		mVariant = false;
 		break;
+
 
 	case ZombieType::ZOMBIE_CATAPULT:
 		mBodyHealth = 850;
@@ -617,7 +619,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		break;
 
 		case ZombieType::ZOMBIE_NEWSPAPER:
-		mBodyHealth = 700;
+		mBodyHealth = 820;
 		mZombieAttackRect = Rect(20, 0, 50, 115);
 		mZombiePhase = ZombiePhase::PHASE_NEWSPAPER_READING;
 		mShieldType = ShieldType::SHIELDTYPE_NEWSPAPER;
@@ -2629,7 +2631,7 @@ void Zombie::UpdateZombieSquashHead()
 			shouldLaunch = true;
 		}
 
-		if (shouldLaunch)
+				if (shouldLaunch)
 		{
 			StopEating();
 			PlayZombieReanim("anim_idle", ReanimLoopType::REANIM_LOOP, 20, 12.0f);
@@ -2643,10 +2645,11 @@ void Zombie::UpdateZombieSquashHead()
 				AttachmentDetach(aTrackInstance->mAttachmentID);
 
 				aHeadReanim->mIsAttachment = false;
-				aHeadReanim->OverrideScale(mMindControlled ? -0.75f : 0.75f, 0.75f);
+				// Положительный X (0.75f) смотрит вправо (для гипноза), отрицательный (-0.75f) — влево
+				aHeadReanim->OverrideScale(mMindControlled ? 0.75f : -0.75f, 0.75f);
 				aHeadReanim->mOverlayMatrix.m10 = 0.0f;
 				aHeadReanim->mRenderOrder = mRenderOrder + 1;
-				aHeadReanim->SetPosition(mPosX + (mMindControlled ? 66.0f : 6.0f), mPosY - 21.0f);
+				aHeadReanim->SetPosition(mPosX + (mMindControlled ? 6.0f : 66.0f), mPosY - 21.0f);
 				aHeadReanim->PlayReanim("anim_jumpup", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 24.0f);
 			}
 
@@ -2658,7 +2661,7 @@ void Zombie::UpdateZombieSquashHead()
 			mZombiePhase = ZombiePhase::PHASE_SQUASH_RISING;
 			mPhaseCounter = 50;
 		}
-	}
+}
 
 	auto GetSquashDestX = [&]() -> int
 	{
@@ -2701,8 +2704,8 @@ void Zombie::UpdateZombieSquashHead()
 	// Фаза подъема
 	if (mZombiePhase == ZombiePhase::PHASE_SQUASH_RISING)
 	{
-		int aDestX = GetSquashDestX();
-		float aStartX = mPosX + (mMindControlled ? 66.0f : 6.0f);
+				int aDestX = GetSquashDestX();
+		float aStartX = mPosX + (mMindControlled ? 6.0f : 66.0f);
 		int aPosX = PvzpAnimateCurve(50, 15, mPhaseCounter, 0, static_cast<int>(aDestX - mPosX), PvzpCurves::CURVE_EASE_IN_OUT);
 		int aPosY = PvzpAnimateCurve(50, 15, mPhaseCounter, 0, -40, PvzpCurves::CURVE_EASE_IN_OUT);
 
@@ -2726,8 +2729,9 @@ void Zombie::UpdateZombieSquashHead()
 	// Фаза падения и нанесения урона
 	if (mZombiePhase == ZombiePhase::PHASE_SQUASH_FALLING)
 	{
-		int aDestX = GetSquashDestX();
-		float aStartX = mPosX + (mMindControlled ? 66.0f : 6.0f);
+				int aDestX = GetSquashDestX();
+		float aStartX = mPosX + (mMindControlled ? 6.0f : 66.0f);
+
 		int aPosY = PvzpAnimateCurve(10, 0, mPhaseCounter, -40, 74, PvzpCurves::CURVE_LINEAR);
 
 		Reanimation* aHeadReanim = mApp->ReanimationGet(mSpecialHeadReanimID);
@@ -8674,7 +8678,12 @@ Rect Zombie::GetZombieAttackRect()
 		aAttackRect = Rect(-40, 0, 100, 115);
 	}
 
-	if (IsWalkingBackwards())
+	if (mZombieType == ZombieType::ZOMBIE_ZAMBONI && IsWalkingBackwards())
+	{
+		// Капот отзеркаленного Зомбони находится в правой передней части модели
+		aAttackRect.mX = 155;
+	}
+	else if (IsWalkingBackwards())
 	{
 		aAttackRect.mX = mWidth - aAttackRect.mX - aAttackRect.mWidth;
 	}
@@ -10084,7 +10093,8 @@ void Zombie::DrawBossBackArm(Graphics* g, const ZombieDrawPosition& theDrawPos)
 	if (mZombiePhase == PHASE_BOSS_DROP_RV)
 	{
 		aImageOffsetY = (mTargetRow - 1) * 85.0f - mTargetCol * 20.0f;
-		aImageOffsetX = mMindControlled ? ((8 - mTargetCol) * 80.0f) : (mTargetCol * 80.0f);
+		
+		aImageOffsetX = mTargetCol * 80.0f;
 	}
 	else if (mZombiePhase == PHASE_BOSS_BUNGEES_ENTER || mZombiePhase == PHASE_BOSS_BUNGEES_DROP || mZombiePhase == PHASE_BOSS_BUNGEES_LEAVE)
 	{
@@ -10105,7 +10115,9 @@ void Zombie::BossRVAttack()
 	RemoveColdEffects();
 	mZombiePhase = ZombiePhase::PHASE_BOSS_DROP_RV;
 	mTargetRow = RandRangeInt(0, mBoard->StageHas6Rows() ? 4 : 3);
-	mTargetCol = mMindControlled ? RandRangeInt(5, 7) : RandRangeInt(0, 2);
+	// Было: RandRangeInt(5, 7) — кидал в самый конец (столбцы 5..9)
+	// Стало: RandRangeInt(1, 3) — кидает ближе, в центр лужайки (столбцы 1..5)
+	mTargetCol = mMindControlled ? RandRangeInt(1, 3) : RandRangeInt(0, 2);
 
 	PlayZombieReanim("anim_RV_1", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 16.0f);
 	mApp->PlayFoley(FoleyType::FOLEY_HYDRAULIC_SHORT);
