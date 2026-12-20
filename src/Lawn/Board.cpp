@@ -1664,35 +1664,44 @@ void Board::StartLevel()
 		mApp->mSoundSystem->GamePause(false);
 	}
 
-	// --- НАЧАЛО БЛОКА АВТОСПАВНА ЗОМБОССА ---
-		bool aCanSpawnBoss = mApp->IsAdventureMode() || mApp->IsSurvivalMode() || mApp->IsFinalBossLevel() ||
-		(mApp->mGameMode >= GameMode::GAMEMODE_SURVIVAL_NORMAL_STAGE_1 &&
-		 mApp->mGameMode <= GameMode::GAMEMODE_CHALLENGE_BUNGEE_BLITZ &&
-		 mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN &&
-		 mApp->mGameMode != GameMode::GAMEMODE_TREE_OF_WISDOM &&
-		 mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_ZOMBIQUARIUM &&
-		 !mApp->IsSquirrelLevel());
+		// --- НАЧАЛО БЛОКА АВТОСПАВНА ЗОМБОССА ---
+	bool aIsIZombie = mApp->IsIZombieLevel();
+	bool aIsScaryPotter = mApp->IsScaryPotterLevel();
+	bool aIsMiniGameOrChallenge =
+		mApp->mGameMode >= GameMode::GAMEMODE_SURVIVAL_NORMAL_STAGE_1 &&
+		mApp->mGameMode <= GameMode::GAMEMODE_CHALLENGE_BUNGEE_BLITZ &&
+		mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN &&
+		mApp->mGameMode != GameMode::GAMEMODE_TREE_OF_WISDOM &&
+		mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_ZOMBIQUARIUM &&
+		!mApp->IsSquirrelLevel();
 
-	bool aHasAllyBoss = false;
+	bool aCanSpawnBoss =
+		mApp->IsAdventureMode() ||
+		mApp->IsSurvivalMode() ||
+		mApp->IsFinalBossLevel() ||
+		aIsMiniGameOrChallenge ||
+		aIsScaryPotter ||
+		aIsIZombie;
+
+	bool aHasBoss = false;
 	for (Zombie* aZombie : mZombies)
 	{
-		if (!aZombie->mDead && aZombie->mZombieType == ZombieType::ZOMBIE_BOSS && aZombie->mMindControlled)
+		if (!aZombie->mDead && aZombie->mZombieType == ZombieType::ZOMBIE_BOSS)
 		{
-			aHasAllyBoss = true;
+			aHasBoss = true;
 			break;
 		}
 	}
 
-	if (aCanSpawnBoss && !aHasAllyBoss)
+	if (aCanSpawnBoss && !aHasBoss)
 	{
 		Zombie::PreloadZombieResources(ZombieType::ZOMBIE_BOSS);
 		Zombie* aBoss = AddZombieInRow(ZombieType::ZOMBIE_BOSS, 0, 0);
-		if (aBoss)
+		if (aBoss && !aIsIZombie)
 		{
 			aBoss->StartMindControlled();
 		}
 	}
-
 	// --- КОНЕЦ БЛОКА АВТОСПАВНА ЗОМБОССА ---
 
 	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ICE ||
@@ -1760,11 +1769,15 @@ void Board::UpdateLevelEndSequence()
 					mChallenge->ScaryPotterPopulate();
 				}
 			}
-			else if (LawnApp::IsEndlessIZombie(mApp->mGameMode))
+						else if (LawnApp::IsEndlessIZombie(mApp->mGameMode))
 			{
 				mChallenge->PuzzleNextStageClear();
 				mChallenge->IZombieInitLevel();
+
+				Zombie::PreloadZombieResources(ZombieType::ZOMBIE_BOSS);
+				AddZombieInRow(ZombieType::ZOMBIE_BOSS, 0, 0);
 			}
+
 			else if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_LAST_STAND)
 			{
 				ClearAdvice(AdviceType::ADVICE_NONE);
