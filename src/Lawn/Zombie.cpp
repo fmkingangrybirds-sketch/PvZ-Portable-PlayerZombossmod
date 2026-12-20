@@ -464,7 +464,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		break;
 	}
 
-		case ZombieType::ZOMBIE_ZAMBONI:
+			case ZombieType::ZOMBIE_ZAMBONI:
 		mBodyHealth = 1350;
 		mAnimFrames = 2;
 		mAnimTicksPerFrame = 8;
@@ -472,8 +472,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		aRenderOffset = 8;
 		PlayZombieReanim("anim_drive", ReanimLoopType::REANIM_LOOP, 0, 12.0f);
 		mZombieRect = Rect(0, -13, 153, 140);
-		// Узкая зона атаки только на переднем капоте (было Rect(10, -13, 133, 140))
-		mZombieAttackRect = Rect(-10, -13, 65, 140);
+		mZombieAttackRect = Rect(10, -13, 133, 140);
 		mVariant = false;
 		break;
 
@@ -8653,7 +8652,13 @@ bool Zombie::ZombieTypeCanGoOnHighGround(ZombieType theZombieType)
 Rect Zombie::GetZombieRect()
 {
 	Rect aZombieRect = mZombieRect;
-	if (IsWalkingBackwards())
+	if (mZombieType == ZombieType::ZOMBIE_ZAMBONI && IsWalkingBackwards())
+	{
+		// Отзеркаленный Зомбони визуально сдвинут вправо (от mPosX + 57 до mPosX + 210),
+		// поэтому привязываем хитбокс к реальному корпусу машины, а не к mWidth = 120
+		aZombieRect.mX = 57;
+	}
+	else if (IsWalkingBackwards())
 	{
 		aZombieRect.mX = mWidth - aZombieRect.mX - aZombieRect.mWidth;
 	}
@@ -8680,8 +8685,9 @@ Rect Zombie::GetZombieAttackRect()
 
 	if (mZombieType == ZombieType::ZOMBIE_ZAMBONI && IsWalkingBackwards())
 	{
-		// Капот отзеркаленного Зомбони находится в правой передней части модели
-		aAttackRect.mX = 155;
+		// Зона наезда покрывает весь корпус отзеркаленного Зомбони от заднего бампера до капота
+		aAttackRect.mX = 67;
+		aAttackRect.mWidth = 133;
 	}
 	else if (IsWalkingBackwards())
 	{
@@ -10093,8 +10099,9 @@ void Zombie::DrawBossBackArm(Graphics* g, const ZombieDrawPosition& theDrawPos)
 	if (mZombiePhase == PHASE_BOSS_DROP_RV)
 	{
 		aImageOffsetY = (mTargetRow - 1) * 85.0f - mTargetCol * 20.0f;
-		
-		aImageOffsetX = mTargetCol * 80.0f;
+		// При отзеркаливании (mMindControlled) базовый бросок идет в правую часть поля (столбцы 6..8),
+		// поэтому для попадания в mTargetCol смещаем картинку влево относительно 6-го столбца
+		aImageOffsetX = mMindControlled ? ((mTargetCol - 6) * 80.0f) : (mTargetCol * 80.0f);
 	}
 	else if (mZombiePhase == PHASE_BOSS_BUNGEES_ENTER || mZombiePhase == PHASE_BOSS_BUNGEES_DROP || mZombiePhase == PHASE_BOSS_BUNGEES_LEAVE)
 	{
@@ -10109,15 +10116,65 @@ void Zombie::DrawBossBackArm(Graphics* g, const ZombieDrawPosition& theDrawPos)
 	aBodyReanim->mOverlayMatrix.m12 -= aImageOffsetY;
 }
 
-
 void Zombie::BossRVAttack()
 {
 	RemoveColdEffects();
 	mZombiePhase = ZombiePhase::PHASE_BOSS_DROP_RV;
-	mTargetRow = RandRangeInt(0, mBoard->StageHas6Rows() ? 4 : 3);
-	// Было: RandRangeInt(5, 7) — кидал в самый конец (столбцы 5..9)
-	// Стало: RandRangeInt(1, 3) — кидает ближе, в центр лужайки (столбцы 1..5)
-	mTargetCol = mMindControlled ? RandRangeInt(1, 3) : RandRangeInt(0, 2);
+
+	int aMaxStartRow = mBoard->StageHas6Rows() ? 4 : 3;
+	if (mMindControlled)
+	{
+		// Ищем зону 2x3 в средней и правой части поля (столбцы 3..8), где есть враги
+		int aBestRows[16];
+		int aBestCols[16];
+		int aBestCount = 0;
+
+		for (int aRow = 0; aRow <= aMaxStartRow; aRow++)
+		{
+			for (int aCol = 3; aCol <= 6; aCol++)
+			{
+				bool hasEnemy = false;
+				for (Zombie* aZombie : mBoard->mZombies)
+				{
+					if (aZombie->mDead || aZombie->mMindControlled || aZombie == this || aZombie->IsDeadOrDying())
+						continue;
+					if (aZombie->mZombieType == ZombieType::ZOMBIE_BOSS)
+						continue;
+
+					int aZombieCol = mBoard->PixelToGridX(aZombie->mPosX + 40.0f, aZombie->mPosY);
+					if (aZombie->mRow >= aRow && aZombie->mRow <= aRow + 1 && aZombieCol >= aCol && aZombieCol <= aCol + 2)
+					{
+						hasEnemy = true;
+						break;
+					}
+				}
+
+				if (hasEnemy && aBestCount < 16)
+				{
+					aBestRows[aBestCount] = aRow;
+					aBestCols[aBestCount] = aCol;
+					aBestCount++;
+				}
+			}
+		}
+
+		if (aBestCount > 0)
+		{
+			int aPick = Rand(aBestCount);
+			mTargetRow = aBestRows[aPick];
+			mTargetCol = aBestCols[aPick];
+		}
+		else
+		{
+			mTargetRow = RandRangeInt(0, aMaxStartRow);
+			mTargetCol = RandRangeInt(4, 6);
+		}
+	}
+	else
+	{
+		mTargetRow = RandRangeInt(0, aMaxStartRow);
+		mTargetCol = RandRangeInt(0, 2);
+	}
 
 	PlayZombieReanim("anim_RV_1", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 16.0f);
 	mApp->PlayFoley(FoleyType::FOLEY_HYDRAULIC_SHORT);
@@ -10129,8 +10186,11 @@ void Zombie::BossRVLanding()
 	{
 		for (Zombie* aZombie : mBoard->mZombies)
 		{
-			if (aZombie->mDead || aZombie->mMindControlled || aZombie == this)
+			if (aZombie->mDead || aZombie->mMindControlled || aZombie == this || aZombie->IsDeadOrDying())
 				continue;
+			if (aZombie->mZombieType == ZombieType::ZOMBIE_BOSS)
+				continue;
+
 			int aZombieCol = mBoard->PixelToGridX(aZombie->mPosX + 40.0f, aZombie->mPosY);
 			if (aZombie->mRow >= mTargetRow && aZombie->mRow <= mTargetRow + 1 && aZombieCol >= mTargetCol && aZombieCol <= mTargetCol + 2)
 			{
@@ -10166,7 +10226,6 @@ void Zombie::BossRVLanding()
 	}
 }
 
-
 void Zombie::BossSpawnAttack()
 {
 	RemoveColdEffects();
@@ -10184,8 +10243,42 @@ void Zombie::BossSpawnAttack()
 		mSummonCounter = RandRangeInt(150, 250);
 	}
 
-		int aMaxRow = mBoard->StageHas6Rows() ? 5 : 4;
-	mTargetRow = RandRangeInt(0, aMaxRow);
+	int aMaxRow = mBoard->StageHas6Rows() ? 5 : 4;
+	if (mMindControlled)
+	{
+		int aEnemyRows[MAX_GRID_SIZE_Y];
+		int aEnemyRowCount = 0;
+
+		for (int aRow = 0; aRow <= aMaxRow; aRow++)
+		{
+			for (Zombie* aZombie : mBoard->mZombies)
+			{
+				if (aZombie->mDead || aZombie->mMindControlled || aZombie == this || aZombie->IsDeadOrDying())
+					continue;
+				if (aZombie->mZombieType == ZombieType::ZOMBIE_BOSS)
+					continue;
+
+				if (aZombie->mRow == aRow)
+				{
+					aEnemyRows[aEnemyRowCount++] = aRow;
+					break;
+				}
+			}
+		}
+
+		if (aEnemyRowCount > 0)
+		{
+			mTargetRow = aEnemyRows[Rand(aEnemyRowCount)];
+		}
+		else
+		{
+			mTargetRow = RandRangeInt(0, aMaxRow);
+		}
+	}
+	else
+	{
+		mTargetRow = RandRangeInt(0, aMaxRow);
+	}
 
 	const char* aTrackName;
 	switch (mTargetRow)
@@ -10203,9 +10296,42 @@ void Zombie::BossSpawnAttack()
 
 void Zombie::BossSpawnContact()
 {
-		int aZombieTypeCount = std::size(gBossZombieList);
+	int aZombieTypeCount = std::size(gBossZombieList);
 	int aMaxRow = mBoard->StageHas6Rows() ? 5 : 4;
 	int aSpawnRow = std::clamp(mTargetRow, 0, aMaxRow);
+
+	if (mMindControlled)
+	{
+		bool aHasEnemyOnTargetRow = false;
+		int aEnemyRows[MAX_GRID_SIZE_Y];
+		int aEnemyRowCount = 0;
+
+		for (int aRow = 0; aRow <= aMaxRow; aRow++)
+		{
+			for (Zombie* aZombie : mBoard->mZombies)
+			{
+				if (aZombie->mDead || aZombie->mMindControlled || aZombie == this || aZombie->IsDeadOrDying())
+					continue;
+				if (aZombie->mZombieType == ZombieType::ZOMBIE_BOSS)
+					continue;
+
+				if (aZombie->mRow == aRow)
+				{
+					if (aRow == aSpawnRow)
+						aHasEnemyOnTargetRow = true;
+
+					aEnemyRows[aEnemyRowCount++] = aRow;
+					break;
+				}
+			}
+		}
+
+		// Если враг на выбранной линии успел погибнуть, пока опускалась рука, перенаправляем спавн на другую линию с врагом
+		if (!aHasEnemyOnTargetRow && aEnemyRowCount > 0)
+		{
+			aSpawnRow = aEnemyRows[Rand(aEnemyRowCount)];
+		}
+	}
 
 	ZombieType aZombieType = PvzpPickFromArray(gBossZombieList, aZombieTypeCount);
 
@@ -10227,7 +10353,6 @@ void Zombie::BossSpawnContact()
 			aZombie->mPosX = 600.0f;
 		}
 
-
 		if (aZombie->mZombieType == ZombieType::ZOMBIE_DANCER)
 		{
 			aZombie->mZombiePhase = ZombiePhase::PHASE_DANCER_SNAPPING_FINGERS;
@@ -10237,6 +10362,7 @@ void Zombie::BossSpawnContact()
 		}
 	}
 }
+
 
 
 void Zombie::BossStompAttack()
@@ -10280,10 +10406,14 @@ bool Zombie::BossCanStompRow(int theRow)
 	{
 		for (Zombie* aZombie : mBoard->mZombies)
 		{
-			if (aZombie->mDead || aZombie->mMindControlled || aZombie == this)
+			if (aZombie->mDead || aZombie->mMindControlled || aZombie == this || aZombie->IsDeadOrDying())
 				continue;
+			if (aZombie->mZombieType == ZombieType::ZOMBIE_BOSS)
+				continue;
+
 			int aZombieCol = mBoard->PixelToGridX(aZombie->mPosX + 40.0f, aZombie->mPosY);
-			if (aZombie->mRow >= theRow && aZombie->mRow <= theRow + 1 && aZombieCol >= 5)
+			// Отзеркаленный Зомбосс слева достает ногой столбцы 0..3 (первые 4 клетки слева)
+			if (aZombie->mRow >= theRow && aZombie->mRow <= theRow + 1 && aZombieCol >= 0 && aZombieCol <= 3)
 			{
 				return true;
 			}
@@ -10309,10 +10439,14 @@ void Zombie::BossStompContact()
 	{
 		for (Zombie* aZombie : mBoard->mZombies)
 		{
-			if (aZombie->mDead || aZombie->mMindControlled || aZombie == this)
+			if (aZombie->mDead || aZombie->mMindControlled || aZombie == this || aZombie->IsDeadOrDying())
 				continue;
+			if (aZombie->mZombieType == ZombieType::ZOMBIE_BOSS)
+				continue;
+
 			int aZombieCol = mBoard->PixelToGridX(aZombie->mPosX + 40.0f, aZombie->mPosY);
-			if (aZombie->mRow >= mTargetRow && aZombie->mRow <= mTargetRow + 1 && aZombieCol >= 5)
+			// Наносим урон врагам именно в столбцах 0..3, куда опускается нога
+			if (aZombie->mRow >= mTargetRow && aZombie->mRow <= mTargetRow + 1 && aZombieCol >= 0 && aZombieCol <= 3)
 			{
 				aZombie->TakeDamage(1800, 18U);
 			}
