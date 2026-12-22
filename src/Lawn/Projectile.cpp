@@ -167,7 +167,9 @@ Plant* Projectile::FindCollisionTargetPlant()
 		if (aPlant->mRow != mRow)
 			continue;
 
-		if (mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_PEA)
+		if (mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_PEA ||
+    (mProjectileType == ProjectileType::PROJECTILE_SNOWPEA && mMotionType == ProjectileMotion::MOTION_BACKWARDS))
+
 		{
 			if (aPlant->mSeedType == SeedType::SEED_PUFFSHROOM ||
 				aPlant->mSeedType == SeedType::SEED_SUNSHROOM ||
@@ -181,7 +183,8 @@ Plant* Projectile::FindCollisionTargetPlant()
 		Rect aPlantRect = aPlant->GetPlantRect();
 		if (GetRectOverlap(aProjectileRect, aPlantRect) > 8)
 		{
-			if (mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_PEA)
+			if (mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_PEA ||
+             (mProjectileType == ProjectileType::PROJECTILE_SNOWPEA && mMotionType == ProjectileMotion::MOTION_BACKWARDS))
 			{
 				return mBoard->GetTopPlantAt(aPlant->mPlantCol, aPlant->mRow, PlantPriority::TOPPLANT_EATING_ORDER);
 			}
@@ -303,12 +306,8 @@ void Projectile::CheckForCollision()
 		return;
 	}
 
-	if (mMotionType == ProjectileMotion::MOTION_FLOAT_OVER)
-	{
-		return;
-	}
-
-	if (mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_PEA)
+			if (mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_PEA ||
+		(mProjectileType == ProjectileType::PROJECTILE_SNOWPEA && mMotionType == ProjectileMotion::MOTION_BACKWARDS))
 	{
 		Plant* aPlant = FindCollisionTargetPlant();
 		if (aPlant)
@@ -317,12 +316,23 @@ void Projectile::CheckForCollision()
 			aPlant->mPlantHealth -= aProjectileDef.mDamage;
 			aPlant->mEatenFlashCountdown = std::max(aPlant->mEatenFlashCountdown, 25);
 
-			mApp->PlayFoley(FoleyType::FOLEY_SPLAT);
-			mApp->AddPvzpParticle(mPosX - 3.0f, mPosY + 17.0f, mRenderOrder + 1, ParticleEffect::PARTICLE_PEA_SPLAT);
+			if (mProjectileType == ProjectileType::PROJECTILE_SNOWPEA)
+			{
+				aPlant->ApplyChill();
+				mApp->AddPvzpParticle(mPosX - 3.0f, mPosY + 17.0f, mRenderOrder + 1, ParticleEffect::PARTICLE_SNOWPEA_SPLAT);
+			}
+			else
+			{
+				mApp->PlayFoley(FoleyType::FOLEY_SPLAT);
+				mApp->AddPvzpParticle(mPosX - 3.0f, mPosY + 17.0f, mRenderOrder + 1, ParticleEffect::PARTICLE_PEA_SPLAT);
+			}
 			Die();
+			return;
 		}
-		return;
+		// Если растение не задето — не выходим, а даём коду ниже проверить загипнотизированных зомби через 
 	}
+
+
 
 	Zombie* aZombie = FindCollisionTarget();
 	if (aZombie)
@@ -574,16 +584,27 @@ void Projectile::UpdateLobMotion()
 		}
 	}
 
-	Plant* aPlant = nullptr;
+	
+
+			Plant* aPlant = nullptr;
 	Zombie* aZombie = nullptr;
-	if (mProjectileType == ProjectileType::PROJECTILE_BASKETBALL || mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_PEA)
+	if (mProjectileType == ProjectileType::PROJECTILE_ZOMBIE_PEA)
 	{
 		aPlant = FindCollisionTargetPlant();
+	}
+	else if (mProjectileType == ProjectileType::PROJECTILE_BASKETBALL)
+	{
+		aZombie = FindCollisionTarget();
+		if (aZombie == nullptr)
+		{
+			aPlant = FindCollisionTargetPlant();
+		}
 	}
 	else
 	{
 		aZombie = FindCollisionTarget();
 	}
+
 
 	float aGroundZ = 80.0f;
 	if (mProjectileType == ProjectileType::PROJECTILE_COBBIG)
@@ -863,10 +884,13 @@ void Projectile::DoImpact(Zombie* theZombie)
 		mBoard->ShakeBoard(3, -4);
 		break;
 	}
-	case ProjectileType::PROJECTILE_PEA:
+		case ProjectileType::PROJECTILE_PEA:
+	case ProjectileType::PROJECTILE_ZOMBIE_PEA:
 		aSplatPosX -= 15.0f;
 		aEffect = ParticleEffect::PARTICLE_PEA_SPLAT;
 		break;
+
+		
 	case ProjectileType::PROJECTILE_SNOWPEA:
 		aSplatPosX -= 15.0f;
 		aEffect = ParticleEffect::PARTICLE_SNOWPEA_SPLAT;
@@ -1097,7 +1121,7 @@ void Projectile::DrawShadow(Graphics* g)
 
 	if (mBoard->StageIsNight())
 	{
-		aCelCol = 1;
+		aCelCol = 1; 
 	}
 
 	switch (mProjectileType)
